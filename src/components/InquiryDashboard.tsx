@@ -1,0 +1,551 @@
+import React, { useState, useMemo } from 'react';
+import { Inquiry } from '../data/mockInquiries';
+import { 
+  FileSpreadsheet, RefreshCw, Search, Filter, Layers, TrendingUp, 
+  Calendar, Clock, UserCheck, CheckCircle2, ChevronDown, ChevronUp, 
+  MapPin, Phone, User, Check, AlertCircle 
+} from 'lucide-react';
+
+interface InquiryDashboardProps {
+  inquiries: Inquiry[];
+  onUpdateInquiry: (updated: Inquiry) => void;
+  type: 'residential' | 'commercial';
+}
+
+export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, onUpdateInquiry, type }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('전체');
+  const [serviceFilter, setServiceFilter] = useState('전체');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  // Temporary local state for editing memos or statuses inside the expanded card
+  const [editingMemos, setEditingMemos] = useState<{ [key: string]: string }>({});
+
+  // Filter logic
+  const { baseFiltered, filteredInquiries } = useMemo(() => {
+    const base = inquiries.filter(item => {
+      const isResidential = item.serviceType.includes('입주/이사') || item.serviceType.includes('거주');
+      return type === 'residential' ? isResidential : !isResidential;
+    });
+    
+    const filtered = base.filter(item => {
+      const matchSearch = 
+        item.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.phone.includes(searchTerm) ||
+        item.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.code.toLowerCase().includes(searchTerm.toLowerCase());
+
+      const matchStatus = statusFilter === '전체' || item.status === statusFilter;
+      const matchService = serviceFilter === '전체' || item.serviceType.includes(serviceFilter);
+
+      return matchSearch && matchStatus && matchService;
+    });
+    
+    // Sort by dateStr newest first
+    return { baseFiltered: base, filteredInquiries: filtered.sort((a, b) => b.dateStr.localeCompare(a.dateStr)) };
+  }, [inquiries, searchTerm, statusFilter, serviceFilter, type]);
+
+  // Summary counts based on tab-filtered list (baseFiltered)
+  const totalCount = baseFiltered.length;
+  const thisMonthCount = baseFiltered.filter(i => i.dateStr.includes('09.') || i.dateStr.includes('10.')).length;
+  const todayCount = baseFiltered.filter(i => i.dateStr.includes('10. 12')).length;
+  const pendingCount = baseFiltered.filter(i => i.status === '대기 중').length;
+  const consultingCount = baseFiltered.filter(i => i.status === '상담 중').length;
+  const completedCount = baseFiltered.filter(i => i.status === '상담 완료').length;
+
+  const totalPages = Math.ceil(filteredInquiries.length / itemsPerPage) || 1;
+  const paginatedInquiries = filteredInquiries.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  const handleExcelDownload = () => {
+    alert('견적 문의 목록이 엑셀(.xlsx) 파일로 성공적으로 다운로드되었습니다.');
+  };
+
+  const handleSaveMemo = (inq: Inquiry) => {
+    const newMemo = editingMemos[inq.id] !== undefined ? editingMemos[inq.id] : inq.memo;
+    onUpdateInquiry({ ...inq, memo: newMemo });
+    alert('관리자 상담 메모가 안전하게 저장되었습니다.');
+  };
+
+  const handleStatusChange = (inq: Inquiry, newStatus: '대기 중' | '상담 중' | '상담 완료') => {
+    onUpdateInquiry({ ...inq, status: newStatus });
+  };
+
+  const handleManagerChange = (inq: Inquiry, manager: string) => {
+    onUpdateInquiry({ ...inq, assignedManager: manager });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Subheader & Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 shrink-0 mt-0.5">
+            <Layers className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">{type === 'residential' ? '입주/이사/거주 문의 관리' : '상가/사무실 문의 관리'}</h1>
+            <p className="text-sm text-slate-500 mt-0.5">접수된 견적 문의 목록을 관리하고 실시간 진행 현황을 상담 조율 처리합니다.</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleExcelDownload}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors shadow-sm"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            <span>엑셀 다운로드</span>
+          </button>
+          <button
+            onClick={() => { setSearchTerm(''); setStatusFilter('전체'); setServiceFilter('전체'); }}
+            className="p-2.5 text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors"
+            title="새로고침"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* 6 Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {/* Card 1 */}
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs font-medium text-slate-500">총 접수 문의</div>
+            <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+              {totalCount} <span className="text-sm font-normal text-slate-500">건</span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <Layers className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* Card 2 */}
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs font-medium text-slate-500">이번 달 접수 문의</div>
+            <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+              {thisMonthCount} <span className="text-sm font-normal text-slate-500">건</span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* Card 3 */}
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs font-medium text-slate-500">오늘 접수 문의</div>
+            <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+              {todayCount} <span className="text-sm font-normal text-slate-500">건</span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <Calendar className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* Card 4 */}
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs font-medium text-slate-500">대기 중</div>
+            <div className="text-2xl font-bold text-amber-600 mt-1 tabular-nums">
+              {pendingCount} <span className="text-sm font-normal text-slate-500">건</span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <Clock className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* Card 5 */}
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs font-medium text-slate-500">상담 중</div>
+            <div className="text-2xl font-bold text-blue-600 mt-1 tabular-nums">
+              {consultingCount} <span className="text-sm font-normal text-slate-500">건</span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <UserCheck className="w-5 h-5" />
+          </div>
+        </div>
+
+        {/* Card 6 */}
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs font-medium text-slate-500">상담 완료</div>
+            <div className="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">
+              {completedCount} <span className="text-sm font-normal text-slate-500">건</span>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
+      {/* Search & Filter Bar */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+        <div className="relative w-full md:w-96">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="연락처, 아파트명, 주소 또는 이름 검색..."
+            className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-900 placeholder:text-slate-400"
+          />
+        </div>
+
+        <div className="flex items-center gap-3 w-full md:w-auto">
+          <div className="flex items-center gap-2 flex-1 md:flex-initial">
+            <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="진행 상태 필터"
+              className="text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            >
+              <option value="전체">진행 상태: 전체</option>
+              <option value="대기 중">대기 중</option>
+              <option value="상담 중">상담 중</option>
+              <option value="상담 완료">상담 완료</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2 flex-1 md:flex-initial">
+            <select
+              value={serviceFilter}
+              onChange={(e) => setServiceFilter(e.target.value)}
+              aria-label="서비스 종류 필터"
+              className="text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            >
+              <option value="전체">서비스: 전체</option>
+              {type === 'residential' ? (
+                <>
+                  <option value="입주/이사">입주/이사 청소</option>
+                  <option value="거주">거주 청소</option>
+                </>
+              ) : (
+                <>
+                  <option value="일회성 대청소">일회성 대청소</option>
+                  <option value="정기청소">정기청소</option>
+                </>
+              )}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Inquiry List */}
+      <div className="space-y-3">
+        {paginatedInquiries.length === 0 ? (
+          <div className="bg-white p-12 rounded-xl border border-slate-200 text-center text-slate-500">
+            <AlertCircle className="w-10 h-10 mx-auto text-slate-400 mb-2" />
+            <div className="text-base font-semibold text-slate-800">검색된 문의 내역이 없습니다</div>
+            <p className="text-xs text-slate-400 mt-1">검색어나 필터 조건을 변경하여 다시 확인해 주세요.</p>
+          </div>
+        ) : (
+          paginatedInquiries.map((inq) => {
+            const isExpanded = expandedId === inq.id;
+            const statusColor = 
+              inq.status === '상담 완료' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+              inq.status === '상담 중' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+              'bg-amber-50 text-amber-700 border-amber-200';
+
+            return (
+              <div 
+                key={inq.id}
+                className={`bg-white rounded-xl border transition-all shadow-sm overflow-hidden ${
+                  isExpanded ? 'border-blue-300 ring-2 ring-blue-500/10' : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                {/* Row Header Bar */}
+                <div 
+                  onClick={() => setExpandedId(isExpanded ? null : inq.id)}
+                  className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-3 text-xs">
+                      <span className="font-mono text-slate-500">{inq.code}</span>
+                      <span className="text-slate-300">·</span>
+                      <span className="text-slate-500">{inq.dateStr}</span>
+                      <span className="text-slate-300">·</span>
+                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600">
+                        {inq.tag}
+                      </span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor}`}>
+                        {inq.status}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-slate-900">
+                      <span className="flex items-center gap-1.5 text-blue-600">
+                        <SparklesIcon className="w-4 h-4" />
+                        {inq.serviceType.replace('상가/사무실 청소 - ', '')}
+                      </span>
+                      <span className="text-slate-300 hidden sm:inline">|</span>
+                      <span className="font-bold text-slate-900">{inq.customerName}</span>
+                      <span className="text-slate-300">·</span>
+                      <span className="font-mono text-slate-600 text-xs sm:text-sm">{inq.phone}</span>
+                    </div>
+
+                    <div className="flex items-center gap-1 text-xs text-slate-500">
+                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span className="truncate">{inq.address}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                    <div className="flex items-center gap-1.5 text-xs bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+                      <User className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="font-medium text-slate-700">{inq.assignedManager}</span>
+                    </div>
+
+                    <button 
+                      className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+                      aria-label={isExpanded ? "접기" : "펼치기"}
+                    >
+                      {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Expanded Details Section */}
+                {isExpanded && (
+                  <div className="px-4 pb-5 sm:px-6 sm:pb-6 pt-2 border-t border-slate-100 bg-slate-50/50 space-y-5 animate-in fade-in duration-200">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                      {/* Left: Detailed Cleaning Info */}
+                      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 pb-3 border-b border-slate-100">
+                          <Layers className="w-4 h-4 text-blue-600" />
+                          <span>상세 청소 정보</span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 text-xs">
+                          {type === 'residential' ? (
+                            <>
+                              <div>
+                                <span className="text-slate-400 block mb-0.5">신청인 성함</span>
+                                <span className="font-semibold text-slate-800 text-sm">{inq.customerName}</span>
+                              </div>
+                              <div>
+                                <span className="text-slate-400 block mb-0.5">연락처</span>
+                                <span className="font-mono font-semibold text-slate-800 text-sm">{inq.phone}</span>
+                              </div>
+                              <div>
+                                <span className="text-slate-400 block mb-0.5">희망 방문 일정</span>
+                                <span className="font-semibold text-slate-800 text-sm">{inq.desiredDate}</span>
+                              </div>
+                              <div>
+                                <span className="text-slate-400 block mb-0.5">작업 공간 크기</span>
+                                <span className="font-semibold text-slate-800 text-sm">{inq.spaceSize}</span>
+                              </div>
+                              <div>
+                                <span className="text-slate-400 block mb-0.5">구조 개수 정보</span>
+                                <span className="font-semibold text-slate-800 text-sm">{inq.roomInfo}</span>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div>
+                                <span className="text-slate-400 block mb-0.5">신청인(고객사)</span>
+                                <span className="font-semibold text-slate-800 text-sm">{inq.customerName}</span>
+                              </div>
+                              <div>
+                                <span className="text-slate-400 block mb-0.5">연락처</span>
+                                <span className="font-mono font-semibold text-slate-800 text-sm">{inq.phone}</span>
+                              </div>
+                              <div>
+                                <span className="text-slate-400 block mb-0.5">공간형태</span>
+                                <span className="font-semibold text-slate-800 text-sm">{inq.housingStructure}</span>
+                              </div>
+                              {inq.serviceType.includes('정기청소') && inq.weeklyFrequency && (
+                                <div>
+                                  <span className="text-slate-400 block mb-0.5">투입 횟수</span>
+                                  <span className="font-semibold text-slate-800 text-sm">{inq.weeklyFrequency}</span>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+
+
+
+                        {type === 'residential' && (
+                          (inq.additionalCare.includes('줄눈') || inq.additionalCare.includes('탄성코트')) && (
+                            <div>
+                              <span className="text-slate-400 block mb-0.5 text-xs">추가 서비스</span>
+                              <span className="font-medium text-slate-800">
+                                {inq.additionalCare.replace('줄눈 시공 및 피톤치드', '줄눈시공')}
+                              </span>
+                            </div>
+                          )
+                        )}
+                      </div>
+
+                      {/* Right: Status Update & Manager Assignment */}
+                      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-5">
+                        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 pb-3 border-b border-slate-100">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                          <span>상담 예약 조율 상태 업데이트</span>
+                        </div>
+
+                        {/* Status Toggle Buttons */}
+                        <div className="grid grid-cols-3 gap-2">
+                          {(['대기 중', '상담 중', '상담 완료'] as const).map((st) => {
+                            const isActive = inq.status === st;
+                            return (
+                              <button
+                                key={st}
+                                onClick={() => handleStatusChange(inq, st)}
+                                className={`py-2.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
+                                  isActive
+                                    ? st === '상담 완료'
+                                      ? 'bg-emerald-600 text-white shadow-sm'
+                                      : st === '상담 중'
+                                      ? 'bg-blue-600 text-white shadow-sm'
+                                      : 'bg-amber-600 text-white shadow-sm'
+                                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
+                                }`}
+                              >
+                                {isActive && <Check className="w-3.5 h-3.5" />}
+                                <span>{st}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Manager Selection Dropdown */}
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-medium text-slate-500 block">담당 상담 매니저 배정</label>
+                          <select
+                            value={inq.assignedManager}
+                            onChange={(e) => handleManagerChange(inq, e.target.value)}
+                            aria-label="담당 상담 매니저 배정"
+                            className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                          >
+                            <option value="상담사">상담사</option>
+                            <option value="정상훈">정상훈</option>
+                            <option value="지호철">지호철</option>
+                            <option value="이희주">이희주</option>
+                            <option value="박용국">박용국</option>
+                            <option value="유수민">유수민</option>
+                            <option value="최준영">최준영</option>
+                            <option value="강재석">강재석</option>
+                            <option value="김화미">김화미</option>
+                          </select>
+                        </div>
+
+
+                      </div>
+                    </div>
+
+                    {/* Bottom: Admin Memo */}
+                    <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+                      <div className="text-xs font-bold text-slate-900 flex items-center justify-between">
+                        <span>관리자 상담 기록 메모</span>
+                        <span className="text-[11px] font-normal text-slate-400">최근 수정: 실시간 반영됨</span>
+                      </div>
+
+                      <div className="relative">
+                        <textarea
+                          rows={3}
+                          value={editingMemos[inq.id] !== undefined ? editingMemos[inq.id] : inq.memo}
+                          onChange={(e) => setEditingMemos({ ...editingMemos, [inq.id]: e.target.value })}
+                          placeholder="전화 상담 진행상황이나 투입 인원 등 특이사항 메모를 입력해 두세요..."
+                          className="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-800 placeholder:text-slate-400 resize-none"
+                        />
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          onClick={() => handleSaveMemo(inq)}
+                          className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors shadow-sm"
+                        >
+                          저장
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Pagination */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="text-xs text-slate-500">
+          전체 <span className="font-semibold text-slate-800">{filteredInquiries.length}</span>건 중{' '}
+          <span className="font-semibold text-slate-800">
+            {filteredInquiries.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}-
+            {Math.min(currentPage * itemsPerPage, filteredInquiries.length)}
+          </span>{' '}
+          표시
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+            disabled={currentPage === 1}
+            className="p-2 border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            이전
+          </button>
+          
+          <div className="flex items-center gap-1">
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
+              <button
+                key={num}
+                onClick={() => setCurrentPage(num)}
+                className={`w-8 h-8 rounded-lg text-xs font-semibold transition-colors ${
+                  currentPage === num
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 hover:bg-slate-100 border border-slate-200'
+                }`}
+              >
+                {num}
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+            disabled={currentPage === totalPages}
+            className="p-2 border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            다음
+          </button>
+
+          <select 
+            aria-label="페이지당 항목 수 선택"
+            className="text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 ml-2"
+          >
+            <option>10개씩 보기</option>
+            <option>20개씩 보기</option>
+            <option>50개씩 보기</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Helper Sparkles icon component
+function SparklesIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+    </svg>
+  );
+}

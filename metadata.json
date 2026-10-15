@@ -1,0 +1,6 @@
+{
+  "name": "온다클린 관리자 대시보드",
+  "description": "온다클린 견적 문의 및 파트너/리뷰 통합 관리자 대시보드",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
