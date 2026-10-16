@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { collection, onSnapshot, doc, updateDoc, setDoc } from 'firebase/firestore';
+import { db } from './firebase';
 import { Header } from './components/Header';
 import { Sidebar, DashboardTab } from './components/Sidebar';
 import { InquiryDashboard } from './components/InquiryDashboard';
@@ -11,8 +13,54 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<DashboardTab>('inquiries');
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
 
-  const handleUpdateInquiry = (updated: Inquiry) => {
+  useEffect(() => {
+    if (!import.meta.env.VITE_FIREBASE_API_KEY) {
+      return;
+    }
+    try {
+      const unsubscribe = onSnapshot(collection(db, 'inquiries'), (snapshot) => {
+        if (!snapshot.empty) {
+          const remoteInquiries: Inquiry[] = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+          } as Inquiry));
+          setInquiries(remoteInquiries);
+        } else {
+          // Seed initial data if collection is empty
+          initialInquiries.forEach(async (item) => {
+            try {
+              await setDoc(doc(db, 'inquiries', item.id), item);
+            } catch (err) {
+              // Ignore permission errors on seed
+            }
+          });
+        }
+      }, (error) => {
+        console.warn('Firestore permissions or connection note:', error.message);
+        // Fallback to local mock data on permission error
+        setInquiries(initialInquiries);
+      });
+      return () => unsubscribe();
+    } catch (e) {
+      console.warn('Failed to initialize Firestore listener:', e);
+      setInquiries(initialInquiries);
+    }
+  }, []);
+
+  const handleUpdateInquiry = async (updated: Inquiry) => {
     setInquiries(inquiries.map(item => item.id === updated.id ? updated : item));
+    try {
+      if (import.meta.env.VITE_FIREBASE_API_KEY) {
+        const docRef = doc(db, 'inquiries', updated.id);
+        await updateDoc(docRef, {
+          status: updated.status,
+          assignedManager: updated.assignedManager,
+          memo: updated.memo,
+        });
+      }
+    } catch (e) {
+      console.warn('Note: Could not update Firestore doc due to permissions or rules:', e);
+    }
   };
 
   const handleGoToUserView = () => {
