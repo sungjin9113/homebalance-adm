@@ -3,9 +3,11 @@ import { Header } from './components/Header';
 import { Sidebar, DashboardTab } from './components/Sidebar';
 import { InquiryDashboard } from './components/InquiryDashboard';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard';
+import { Login } from './components/Login';
 import { initialInquiries, Inquiry } from './data/mockInquiries';
 
 export default function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [currentTab, setCurrentTab] = useState<DashboardTab>('inquiries');
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
 
@@ -14,12 +16,13 @@ export default function App() {
   };
 
   const handleGoToUserView = () => {
-    alert('온다클린 사용자 견적 신청 메인 페이지로 이동합니다. (현재 관리자 대시보드 모드)');
+    alert('홈밸런스 사용자 견적 신청 메인 페이지로 이동합니다. (현재 관리자 대시보드 모드)');
   };
 
   const handleLogout = () => {
     if (window.confirm('관리자 계정에서 로그아웃하시겠습니까?')) {
-      alert('로그아웃되었습니다. 로그인 화면으로 이동합니다.');
+      setIsLoggedIn(false);
+      alert('로그아웃되었습니다.');
     }
   };
 
@@ -35,6 +38,10 @@ export default function App() {
       i.status !== '상담 완료'
     ).length,
   };
+
+  if (!isLoggedIn) {
+    return <Login onLoginSuccess={() => setIsLoggedIn(true)} />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col font-sans text-slate-900 antialiased selection:bg-blue-600 selection:text-white">
