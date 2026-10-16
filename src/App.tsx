@@ -7,22 +7,42 @@ import { Login } from './components/Login';
 import { Inquiry } from './data/mockInquiries';
 
 export default function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
-    return localStorage.getItem('homebalance_logged_in') === 'true';
-  });
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null); // null means checking session
   const [currentTab, setCurrentTab] = useState<DashboardTab>('inquiries');
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  // Verify session on mount / page refresh
+  useEffect(() => {
+    let isMounted = true;
+    async function checkSession() {
+      try {
+        const res = await fetch('/api/verify', { credentials: 'include' });
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted) setIsLoggedIn(data.authenticated);
+        } else {
+          if (isMounted) setIsLoggedIn(false);
+        }
+      } catch {
+        if (isMounted) setIsLoggedIn(false);
+      }
+    }
+    checkSession();
+    return () => { isMounted = false; };
+  }, []);
+
   const fetchInquiries = useCallback(async () => {
     try {
-      const response = await fetch('/api/inquiries');
+      const response = await fetch('/api/inquiries', { credentials: 'include' });
       if (response.status === 401) {
         setIsLoggedIn(false);
         return;
       }
       const data = await response.json();
-      setInquiries(data);
+      if (Array.isArray(data)) {
+        setInquiries(data);
+      }
       setIsLoading(false);
     } catch (e) {
       console.error('Failed to fetch inquiries:', e);
@@ -31,18 +51,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (isLoggedIn) {
+    if (isLoggedIn === true) {
       fetchInquiries();
-      const interval = setInterval(fetchInquiries, 30000); // 30초마다 갱신
+      const interval = setInterval(fetchInquiries, 30000); // 30초마다 자동 갱신
       return () => clearInterval(interval);
-    } else {
+    } else if (isLoggedIn === false) {
       setIsLoading(false);
     }
   }, [isLoggedIn, fetchInquiries]);
 
   const handleLoginSuccess = () => {
     setIsLoggedIn(true);
-    localStorage.setItem('homebalance_logged_in', 'true');
+    setIsLoading(true);
     fetchInquiries();
   };
 
@@ -52,6 +72,7 @@ export default function App() {
       await fetch('/api/inquiries', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({
           id: updated.id,
           status: updated.status,
@@ -70,9 +91,15 @@ export default function App() {
 
   const handleLogout = async () => {
     if (window.confirm('관리자 계정에서 로그아웃하시겠습니까?')) {
-      // 서버 세션 무효화 API 호출이 필요하다면 여기서 수행
+      try {
+        await fetch('/api/logout', {
+          method: 'POST',
+          credentials: 'include',
+        });
+      } catch (e) {
+        console.error('Logout error:', e);
+      }
       setIsLoggedIn(false);
-      localStorage.removeItem('homebalance_logged_in');
       alert('로그아웃되었습니다.');
     }
   };
@@ -87,6 +114,18 @@ export default function App() {
       return isCom && i.status !== '상담 완료';
     }).length,
   };
+
+  // Show loading while checking server session
+  if (isLoggedIn === null) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-white">
+          <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-sm font-medium text-slate-300">세션 확인 중...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isLoggedIn) {
     return <Login onLoginSuccess={handleLoginSuccess} />;

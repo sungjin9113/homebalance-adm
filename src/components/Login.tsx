@@ -10,6 +10,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [password, setPassword] = useState('');
   const [rememberId, setRememberId] = useState(false);
   const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     const savedId = localStorage.getItem('homebalance_saved_id');
@@ -19,18 +20,36 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
     }
   }, []);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (username === 'homebalance' && password === 'skalfl1563!A') {
-      setError('');
-      if (rememberId) {
-        localStorage.setItem('homebalance_saved_id', username);
+    setError('');
+    setIsLoading(true);
+
+    try {
+      const response = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ username, password }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        if (rememberId) {
+          localStorage.setItem('homebalance_saved_id', username);
+        } else {
+          localStorage.removeItem('homebalance_saved_id');
+        }
+        onLoginSuccess();
       } else {
-        localStorage.removeItem('homebalance_saved_id');
+        setError(data.error || '아이디 또는 비밀번호가 올바르지 않습니다.');
       }
-      onLoginSuccess();
-    } else {
-      setError('아이디 또는 비밀번호가 올바르지 않습니다.');
+    } catch (err) {
+      console.error('Login error:', err);
+      setError('서버 연결에 실패했습니다. 나중에 다시 시도해주세요.');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -96,9 +115,11 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
           <button
             type="submit"
-            className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-lg shadow-blue-600/25 transition-colors cursor-pointer"
+            disabled={isLoading}
+            className="w-full py-3.5 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white rounded-xl text-sm font-semibold shadow-lg shadow-blue-600/25 transition-colors cursor-pointer flex items-center justify-center gap-2"
           >
-            로그인
+            {isLoading && <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>}
+            <span>로그인</span>
           </button>
         </form>
 
