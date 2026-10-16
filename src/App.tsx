@@ -19,7 +19,8 @@ export default function App() {
       try {
         const res = await fetch('/api/verify', { credentials: 'include' });
         if (res.ok) {
-          const data = await res.json();
+          const text = await res.text();
+          const data = text ? JSON.parse(text) : {};
           if (isMounted) setIsLoggedIn(data.authenticated);
         } else {
           if (isMounted) setIsLoggedIn(false);
@@ -39,7 +40,8 @@ export default function App() {
         setIsLoggedIn(false);
         return;
       }
-      const data = await response.json();
+      const text = await response.text();
+      const data = text ? JSON.parse(text) : [];
       if (Array.isArray(data)) {
         setInquiries(data);
       }

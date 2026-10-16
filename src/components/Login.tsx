@@ -33,7 +33,17 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         body: JSON.stringify({ username, password }),
       });
 
-      const data = await response.json();
+      let data: any = {};
+      const text = await response.text();
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = { error: text || '알 수 없는 오류가 발생했습니다.' };
+        }
+      } else {
+        data = { error: `서버 오류 (상태 코드: ${response.status})` };
+      }
 
       if (response.ok && data.success) {
         if (rememberId) {
