@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sparkles, Lock, User } from 'lucide-react';
 
 interface LoginProps {
@@ -8,12 +8,26 @@ interface LoginProps {
 export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberId, setRememberId] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const savedId = localStorage.getItem('homebalance_saved_id');
+    if (savedId) {
+      setUsername(savedId);
+      setRememberId(true);
+    }
+  }, []);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (username === 'homebalance' && password === 'skalfl1563!A') {
       setError('');
+      if (rememberId) {
+        localStorage.setItem('homebalance_saved_id', username);
+      } else {
+        localStorage.removeItem('homebalance_saved_id');
+      }
       onLoginSuccess();
     } else {
       setError('아이디 또는 비밀번호가 올바르지 않습니다.');
@@ -66,6 +80,18 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
                 className="w-full pl-10 pr-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-slate-900 placeholder:text-slate-400 font-medium transition-all"
               />
             </div>
+          </div>
+
+          <div className="flex items-center justify-between text-xs">
+            <label className="flex items-center gap-2 cursor-pointer text-slate-600 select-none">
+              <input
+                type="checkbox"
+                checked={rememberId}
+                onChange={(e) => setRememberId(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500/20"
+              />
+              <span>아이디 저장</span>
+            </label>
           </div>
 
           <button

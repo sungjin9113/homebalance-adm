@@ -9,7 +9,9 @@ import { Login } from './components/Login';
 import { initialInquiries, Inquiry } from './data/mockInquiries';
 
 export default function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
+    return localStorage.getItem('homebalance_logged_in') === 'true';
+  });
   const [currentTab, setCurrentTab] = useState<DashboardTab>('inquiries');
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
 
@@ -47,6 +49,11 @@ export default function App() {
     }
   }, []);
 
+  const handleLoginSuccess = () => {
+    setIsLoggedIn(true);
+    localStorage.setItem('homebalance_logged_in', 'true');
+  };
+
   const handleUpdateInquiry = async (updated: Inquiry) => {
     setInquiries(inquiries.map(item => item.id === updated.id ? updated : item));
     try {
@@ -70,6 +77,7 @@ export default function App() {
   const handleLogout = () => {
     if (window.confirm('관리자 계정에서 로그아웃하시겠습니까?')) {
       setIsLoggedIn(false);
+      localStorage.removeItem('homebalance_logged_in');
       alert('로그아웃되었습니다.');
     }
   };
@@ -88,7 +96,7 @@ export default function App() {
   };
 
   if (!isLoggedIn) {
-    return <Login onLoginSuccess={() => setIsLoggedIn(true)} />;
+    return <Login onLoginSuccess={handleLoginSuccess} />;
   }
 
   return (
