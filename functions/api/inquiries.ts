@@ -1,4 +1,4 @@
-import { db } from './firebaseAdmin';
+import { fetchFirestoreInquiries, updateFirestoreInquiry } from './firestoreRest';
 import { verifySession } from './session';
 
 export const onRequest: PagesFunction = async (context) => {
@@ -11,20 +11,24 @@ export const onRequest: PagesFunction = async (context) => {
 
   const method = context.request.method;
 
-  if (method === 'GET') {
-    const snapshot = await db.collection('inquiries').get();
-    const inquiries = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    return new Response(JSON.stringify(inquiries), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
-    });
-  } 
-  
-  if (method === 'PATCH') {
-    const { id, status, assignedManager, memo } = await context.request.json();
-    await db.collection('inquiries').doc(id).update({ status, assignedManager, memo });
-    return new Response(JSON.stringify({ success: true }), { status: 200 });
-  }
+  try {
+    if (method === 'GET') {
+      const inquiries = await fetchFirestoreInquiries(context.env);
+      return new Response(JSON.stringify(inquiries), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+      });
+    } 
+    
+    if (method === 'PATCH') {
+      const { id, status, assignedManager, memo } = await context.request.json();
+      await updateFirestoreInquiry(context.env, id, { status, assignedManager, memo });
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    }
 
-  return new Response(null, { status: 405 });
+    return new Response(null, { status: 405 });
+  } catch (error: any) {
+    console.error('API Error:', error.message);
+    return new Response(JSON.stringify({ error: 'Internal Server Error' }), { status: 500 });
+  }
 };
