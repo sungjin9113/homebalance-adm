@@ -25,12 +25,12 @@ export default function App() {
 
   const counts = {
     inquiries: inquiries.filter(i => 
-      (i.serviceType.includes('입주/이사') || i.serviceType.includes('거주')) && 
+      (i.serviceType.includes('입주청소') || i.serviceType.includes('이사청소') || i.serviceType.includes('거주')) && 
       i.dateStr.includes('10. 13') && 
       i.status !== '상담 완료'
     ).length,
     commercial: inquiries.filter(i => 
-      (!i.serviceType.includes('입주/이사') && !i.serviceType.includes('거주')) && 
+      (!i.serviceType.includes('입주청소') && !i.serviceType.includes('이사청소') && !i.serviceType.includes('거주')) && 
       i.dateStr.includes('10. 13') && 
       i.status !== '상담 완료'
     ).length,

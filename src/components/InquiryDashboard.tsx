@@ -26,7 +26,7 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
   // Filter logic
   const { baseFiltered, filteredInquiries } = useMemo(() => {
     const base = inquiries.filter(item => {
-      const isResidential = item.serviceType.includes('입주/이사') || item.serviceType.includes('거주');
+      const isResidential = item.serviceType.includes('입주청소') || item.serviceType.includes('이사청소') || item.serviceType.includes('거주');
       return type === 'residential' ? isResidential : !isResidential;
     });
     
@@ -231,8 +231,9 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
               <option value="전체">서비스: 전체</option>
               {type === 'residential' ? (
                 <>
-                  <option value="입주/이사">입주/이사 청소</option>
-                  <option value="거주">거주 청소</option>
+                  <option value="입주청소">입주청소</option>
+                  <option value="이사청소">이사청소</option>
+                  <option value="거주">거주청소</option>
                 </>
               ) : (
                 <>
