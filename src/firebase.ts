@@ -15,4 +15,10 @@ const firebaseConfig = {
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+console.log('[Firebase] Project ID:', firebaseConfig.projectId || 'Not configured');
+auth.onAuthStateChanged((user) => {
+  console.log('[Firebase Auth State]:', user ? `Authenticated (UID: ${user.uid})` : 'Unauthenticated');
+});
+
 export default app;

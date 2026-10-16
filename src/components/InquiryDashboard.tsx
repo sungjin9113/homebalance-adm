@@ -26,6 +26,10 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
   // Filter logic
   const { baseFiltered, filteredInquiries } = useMemo(() => {
     const base = inquiries.filter(item => {
+      const cat = (item as any).category;
+      if (cat) {
+        return type === 'residential' ? cat === 'residential' : cat === 'commercial';
+      }
       const isResidential = item.serviceType.includes('입주청소') || item.serviceType.includes('이사청소') || item.serviceType.includes('거주');
       return type === 'residential' ? isResidential : !isResidential;
     });
