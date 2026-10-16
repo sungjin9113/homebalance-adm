@@ -59,10 +59,51 @@ export async function fetchFirestoreInquiries(env: any) {
     const fields = doc.fields || {};
     const parsed: any = { id };
     for (const [key, valObj] of Object.entries(fields) as [string, any]) {
-      const typeKey = Object.keys(valObj)[0]; // stringValue, integerValue, timestampValue, etc.
+      const typeKey = Object.keys(valObj)[0];
       parsed[key] = valObj[typeKey];
     }
-    return parsed;
+
+    let dateStr = parsed.dateStr;
+    const rawTime = parsed.createdAt || parsed.timestamp || parsed.date;
+    if (!dateStr && rawTime) {
+      try {
+        const d = new Date(rawTime);
+        if (!isNaN(d.getTime())) {
+          const yyyy = d.getFullYear();
+          const mm = String(d.getMonth() + 1).padStart(2, '0');
+          const dd = String(d.getDate()).padStart(2, '0');
+          const hours = d.getHours();
+          const minutes = String(d.getMinutes()).padStart(2, '0');
+          const ampm = hours >= 12 ? '오후' : '오전';
+          const h12 = hours % 12 || 12;
+          dateStr = `${yyyy}. ${mm}. ${dd}. ${ampm} ${h12}:${minutes}`;
+        }
+      } catch {
+        dateStr = String(rawTime);
+      }
+    }
+
+    return {
+      id,
+      code: parsed.code || id.slice(0, 15),
+      dateStr: dateStr || '2026. 10. 15. 오전 10:00',
+      tag: parsed.tag || '신규',
+      status: parsed.status || '대기 중',
+      serviceType: parsed.serviceType || '입주청소',
+      customerName: parsed.customerName || parsed.name || '고객',
+      phone: parsed.phone || parsed.phoneNumber || '010-0000-0000',
+      address: parsed.address || parsed.region || '주소 미입력',
+      assignedManager: parsed.assignedManager || '상담사',
+      desiredDate: parsed.desiredDate || '미정',
+      spaceSize: parsed.spaceSize || '평수 미입력',
+      housingStructure: parsed.housingStructure || '아파트',
+      roomInfo: parsed.roomInfo || '정보 없음',
+      detailedAddress: parsed.detailedAddress || parsed.address || '',
+      additionalCare: parsed.additionalCare || '없음',
+      memo: parsed.memo || '',
+      weeklyFrequency: parsed.weeklyFrequency || '',
+      category: parsed.category || 'residential',
+    };
   });
 }
 

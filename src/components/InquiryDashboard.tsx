@@ -48,13 +48,13 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
     });
     
     // Sort by dateStr newest first
-    return { baseFiltered: base, filteredInquiries: filtered.sort((a, b) => b.dateStr.localeCompare(a.dateStr)) };
+    return { baseFiltered: base, filteredInquiries: filtered.sort((a, b) => (b.dateStr || '').localeCompare(a.dateStr || '')) };
   }, [inquiries, searchTerm, statusFilter, serviceFilter, type]);
 
   // Summary counts based on tab-filtered list (baseFiltered)
   const totalCount = baseFiltered.length;
-  const thisMonthCount = baseFiltered.filter(i => i.dateStr.includes('09.') || i.dateStr.includes('10.')).length;
-  const todayCount = baseFiltered.filter(i => i.dateStr.includes('10. 12')).length;
+  const thisMonthCount = baseFiltered.filter(i => (i.dateStr || '').includes('09.') || (i.dateStr || '').includes('10.')).length;
+  const todayCount = baseFiltered.filter(i => (i.dateStr || '').includes('10. 12')).length;
   const pendingCount = baseFiltered.filter(i => i.status === '대기 중').length;
   const consultingCount = baseFiltered.filter(i => i.status === '상담 중').length;
   const completedCount = baseFiltered.filter(i => i.status === '상담 완료').length;
