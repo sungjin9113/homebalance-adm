@@ -1,0 +1,9 @@
+{
+  "name": "functions",
+  "version": "1.0.0",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "jose": "^5.9.3",
+    "firebase-admin": "^12.0.0"
+  }
+}
