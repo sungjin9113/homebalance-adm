@@ -109,6 +109,40 @@ function normalizeAdditionalCare(parsed: any): string {
   return cleanList.join(', ');
 }
 
+const KNOWN_DISTRICTS: { [key: string]: string } = {
+  '강남': '강남구', '강동': '강동구', '강북': '강북구', '강서': '강서구',
+  '관악': '관악구', '광진': '광진구', '구로': '구로구', '금천': '금천구',
+  '노원': '노원구', '도봉': '도봉구', '동대문': '동대문구', '동작': '동작구',
+  '마포': '마포구', '서대문': '서대문구', '서초': '서초구', '성동': '성동구',
+  '성북': '성북구', '송파': '송파구', '양천': '양천구', '영등포': '영등포구',
+  '용산': '용산구', '은평': '은평구', '종로': '종로구', '중랑': '중랑구',
+  '해운대': '해운대구', '수영': '수영구', '동래': '동래구', '부산진': '부산진구',
+  '연제': '연제구', '금정': '금정구', '사상': '사상구', '사하': '사하구', '영도': '영도구',
+  '수성': '수성구', '달서': '달서구', '달성': '달성군', '군위': '군위군',
+  '연수': '연수구', '남동': '남동구', '부평': '부평구', '계양': '계양구',
+  '미추홀': '미추홀구', '강화': '강화군', '옹진': '옹진군',
+  '광산': '광산구', '유성': '유성구', '대덕': '대덕구', '울주': '울주군',
+  '분당': '분당구', '수정': '수정구', '중원': '중원구',
+  '일산동': '일산동구', '일산서': '일산서구', '덕양': '덕양구',
+  '수지': '수지구', '기흥': '기흥구', '처인': '처인구',
+  '팔달': '팔달구', '영통': '영통구', '장안': '장안구', '권선': '권선구',
+  '동안': '동안구', '만안': '만안구', '상록': '상록구', '단원': '단원구',
+  '원미': '원미구', '소사': '소사구', '오정': '오정구',
+  '상당': '상당구', '서원': '서원구', '흥덕': '흥덕구', '청원': '청원구',
+  '동남': '동남구', '서북': '서북구', '완산': '완산구', '덕진': '덕진구',
+  '의창': '의창구', '성산': '성산구', '마산합포': '마산합포구',
+  '마산회원': '마산회원구', '진해': '진해구',
+};
+
+function normalizeAddress(parsed: any): string {
+  const raw = parsed.address || parsed.region || '';
+  if (!raw) return '주소 미입력';
+  const str = String(raw).trim();
+  const parts = str.split(/\s+/);
+  const updatedParts = parts.map((part) => KNOWN_DISTRICTS[part] || part);
+  return updatedParts.join(' ');
+}
+
 function formatKoreanDate(isoString: string): string {
   if (!isoString) return '';
   const d = new Date(isoString);
@@ -308,7 +342,7 @@ export function apiServerPlugin(): Plugin {
                 serviceType: parsed.serviceType || '입주청소',
                 customerName: parsed.customerName || parsed.name || '고객',
                 phone: parsed.phone || parsed.phoneNumber || '010-0000-0000',
-                address: parsed.address || parsed.region || '주소 미입력',
+                address: normalizeAddress(parsed),
                 detailedAddress: parsed.detailedAddress || parsed.addressDetail || '',
                 housingStructure: parsed.housingStructure || parsed.housingType || parsed.dwellingType || parsed.dwellingInfo || parsed.buildingType || '아파트',
                 assignedManager: parsed.assignedManager || '상담사',

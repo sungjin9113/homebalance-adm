@@ -4,7 +4,8 @@ import {
   getRelativeTime, 
   formatKoreanDateTime, 
   formatBalconyText, 
-  getSelectedAdditionalServices 
+  getSelectedAdditionalServices,
+  formatAddressWithDistrict 
 } from '../utils/dateUtils';
 import { 
   FileSpreadsheet, RefreshCw, Search, Filter, Layers, TrendingUp, 
@@ -22,7 +23,7 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('전체');
   const [serviceFilter, setServiceFilter] = useState('전체');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>('inq-preview-1');
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -342,10 +343,6 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                       ) : (
                         <span className="text-slate-500">{inq.dateStr}</span>
                       )}
-                      <span className="text-slate-300">·</span>
-                      <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600">
-                        {inq.tag || '신규 문의'}
-                      </span>
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor}`}>
                         {inq.status}
                       </span>
@@ -364,7 +361,7 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
 
                     <div className="flex items-center gap-1 text-xs text-slate-500">
                       <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate">{inq.address}</span>
+                      <span className="truncate">{formatAddressWithDistrict(inq.address)}</span>
                     </div>
                   </div>
 
@@ -394,9 +391,6 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                             <Layers className="w-4 h-4 text-blue-600" />
                             <span>고객 문의의 상세정보</span>
                           </div>
-                          <span className="text-xs font-medium px-2.5 py-1 bg-blue-50 text-blue-700 rounded-full border border-blue-200">
-                            {inq.tag || '신규 문의'}
-                          </span>
                         </div>
                         <div>
                           <h3 className="text-base font-bold text-slate-900">{inq.customerName}</h3>
@@ -418,8 +412,8 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                           </div>
                           <div>
                             <span className="text-slate-400 block mb-0.5">지역</span>
-                            <span className="font-semibold text-slate-800 text-sm truncate block" title={inq.address}>
-                              {inq.address}
+                            <span className="font-semibold text-slate-800 text-sm truncate block" title={formatAddressWithDistrict(inq.address)}>
+                              {formatAddressWithDistrict(inq.address)}
                             </span>
                           </div>
                           <div>
@@ -433,12 +427,6 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400 block mb-0.5">주거 형태</span>
-                            <span className="font-semibold text-slate-800 text-sm block">
-                              {inq.housingStructure || inq.housingType || inq.dwellingType || '아파트'}
-                            </span>
-                          </div>
-                          <div>
                             <span className="text-slate-400 block mb-0.5">서비스</span>
                             <span className="font-semibold text-slate-800 text-sm">{inq.serviceType}</span>
                           </div>
@@ -446,32 +434,26 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
 
                         {(() => {
                           const services = getSelectedAdditionalServices(inq);
-                          if (services.length === 0 && (!inq.additionalCare || inq.additionalCare === '없음')) return null;
                           return (
                             <div className="pt-2 border-t border-slate-100">
                               <span className="text-slate-400 block mb-1.5 text-xs">추가 서비스</span>
-                              <div className="flex flex-wrap gap-1.5">
-                                {services.map((service) => (
-                                  <span
-                                    key={service}
-                                    className="px-2.5 py-1 rounded-lg text-xs font-semibold border bg-blue-50 text-blue-700 border-blue-200"
-                                  >
-                                    {service}
-                                  </span>
-                                ))}
-                              </div>
+                              {services.length > 0 ? (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {services.map((service) => (
+                                    <span
+                                      key={service}
+                                      className="px-2.5 py-1 rounded-lg text-xs font-semibold border bg-blue-50 text-blue-700 border-blue-200"
+                                    >
+                                      {service}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-xs font-normal text-slate-400">선택 안 함</span>
+                              )}
                             </div>
                           );
                         })()}
-
-                        {(inq.customerMemo || inq.specialRequests || inq.message) && (
-                          <div className="pt-2 border-t border-slate-100 text-xs">
-                            <span className="text-slate-400 block mb-1">고객 요청사항</span>
-                            <p className="text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-200 leading-relaxed">
-                              {inq.customerMemo || inq.specialRequests || inq.message}
-                            </p>
-                          </div>
-                        )}
 
                         <div className="pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
                           <span>개인정보 수집 및 이용 동의</span>
