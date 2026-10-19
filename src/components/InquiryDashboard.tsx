@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Inquiry } from '../data/mockInquiries';
+import { getRelativeTime, formatFullDate } from '../utils/dateUtils';
 import { 
   FileSpreadsheet, RefreshCw, Search, Filter, Layers, TrendingUp, 
   Calendar, Clock, UserCheck, CheckCircle2, ChevronDown, ChevronUp, 
@@ -48,7 +49,16 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
     });
     
     // Sort by dateStr newest first
-    return { baseFiltered: base, filteredInquiries: filtered.sort((a, b) => (b.dateStr || '').localeCompare(a.dateStr || '')) };
+    // Sort: 신규 접수 first, then by createdAt desc (or dateStr if createdAt is missing)
+    return { baseFiltered: base, filteredInquiries: filtered.sort((a, b) => {
+      const statusOrder: { [key: string]: number } = { '대기 중': 0, '상담 중': 1, '상담 완료': 2 };
+      const statusDiff = statusOrder[a.status] - statusOrder[b.status];
+      if (statusDiff !== 0) return statusDiff;
+      
+      const timeA = new Date(a.createdAt || a.dateStr).getTime();
+      const timeB = new Date(b.createdAt || b.dateStr).getTime();
+      return timeB - timeA;
+    }) };
   }, [inquiries, searchTerm, statusFilter, serviceFilter, type]);
 
   // Summary counts based on tab-filtered list (baseFiltered)
@@ -58,6 +68,12 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
   const pendingCount = baseFiltered.filter(i => i.status === '대기 중').length;
   const consultingCount = baseFiltered.filter(i => i.status === '상담 중').length;
   const completedCount = baseFiltered.filter(i => i.status === '상담 완료').length;
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   const totalPages = Math.ceil(filteredInquiries.length / itemsPerPage) || 1;
   const paginatedInquiries = filteredInquiries.slice(
@@ -282,7 +298,9 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                     <div className="flex items-center gap-3 text-xs">
                       <span className="font-mono text-slate-500">{inq.code}</span>
                       <span className="text-slate-300">·</span>
-                      <span className="text-slate-500">{inq.dateStr}</span>
+                      <span className="text-slate-500" title={formatFullDate(inq.createdAt || inq.dateStr)}>
+                        {getRelativeTime(inq.createdAt || inq.dateStr)}
+                      </span>
                       <span className="text-slate-300">·</span>
                       <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600">
                         {inq.tag}

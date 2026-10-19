@@ -103,6 +103,7 @@ export async function fetchFirestoreInquiries(env: any) {
       additionalCare: parsed.additionalCare || '없음',
       memo: parsed.memo || '',
       category: parsed.category || 'residential',
+      createdAt: parsed.createdAt || new Date().toISOString(),
     };
   });
 }
