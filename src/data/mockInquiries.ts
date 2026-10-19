@@ -1,15 +1,14 @@
 export interface Inquiry {
   id: string;
-  code: string; // e.g., "Fg9JUvUpKaorRAqKZOA"
-  dateStr: string; // e.g., "2026. 09. 03. 오전 09:12"
-  tag: string; // e.g., "오래된"
+  code: string;
+  dateStr: string;
+  tag: string;
   status: '대기 중' | '상담 중' | '상담 완료';
-  serviceType: string; // e.g., "입주/이사 청소 (26평형)"
+  serviceType: string;
   customerName: string;
   phone: string;
   address: string;
   assignedManager: string;
-  // Detail info
   desiredDate: string;
   spaceSize: string;
   housingStructure: string;
@@ -17,7 +16,9 @@ export interface Inquiry {
   detailedAddress: string;
   additionalCare: string;
   memo: string;
-  weeklyFrequency?: string; // e.g., "주 2회"
+  weeklyFrequency?: string;
+  category: 'residential' | 'commercial';
+  [key: string]: any; // Allow arbitrary fields
 }
 
 export interface Partner {
@@ -42,7 +43,28 @@ export interface Review {
   status: '게시중' | '숨김처리';
 }
 
-export const initialInquiries: Inquiry[] = [];
+export const initialInquiries: Inquiry[] = [
+  {
+    id: 'sample-inq-1',
+    code: 'HB-2026-1025-01',
+    dateStr: '2026. 10. 18. 오전 10:30',
+    tag: '신규 문의',
+    status: '대기 중',
+    serviceType: '입주청소',
+    customerName: '홍길동',
+    phone: '010-1234-5678',
+    address: '서울특별시 강남구 테헤란로 123',
+    assignedManager: '김매니저',
+    desiredDate: '2026-10-25',
+    spaceSize: '34평',
+    housingStructure: '아파트',
+    roomInfo: '방 3 / 욕실 2 / 베란다 2개',
+    detailedAddress: '상세주소 생략',
+    additionalCare: '줄눈시공, 탄성코트',
+    memo: '입주 전 전체 줄눈 및 탄성코트 추가 시공 희망하십니다.',
+    category: 'residential',
+  } as any,
+];
 
 export const mockPartners: Partner[] = [
   { id: 'p1', name: '이희주', region: '서울/경기 북부', phone: '010-1111-2222', rating: 4.95, completedJobs: 142, status: '활동중', joinedDate: '2024-03-12' },

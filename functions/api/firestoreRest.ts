@@ -84,6 +84,7 @@ export async function fetchFirestoreInquiries(env: any) {
     }
 
     return {
+      ...parsed,
       id,
       code: parsed.code || id.slice(0, 15),
       dateStr: dateStr || '2026. 10. 15. 오전 10:00',
@@ -101,7 +102,6 @@ export async function fetchFirestoreInquiries(env: any) {
       detailedAddress: parsed.detailedAddress || parsed.address || '',
       additionalCare: parsed.additionalCare || '없음',
       memo: parsed.memo || '',
-      weeklyFrequency: parsed.weeklyFrequency || '',
       category: parsed.category || 'residential',
     };
   });

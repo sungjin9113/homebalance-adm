@@ -305,7 +305,7 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
 
                     <div className="flex items-center gap-1 text-xs text-slate-500">
                       <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate">{inq.address}</span>
+                      <span className="truncate">{inq.address.split(' ').slice(0, 2).join(' ')}</span>
                     </div>
                   </div>
 
@@ -359,15 +359,20 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                           </div>
                           <div>
                             <span className="text-slate-400 block mb-0.5">지역</span>
-                            <span className="font-semibold text-slate-800 text-sm truncate block">{inq.address}</span>
+                            <span className="font-semibold text-slate-800 text-sm truncate block">{inq.address.split(' ').slice(0, 2).join(' ')}</span>
                           </div>
                           <div>
                             <span className="text-slate-400 block mb-0.5">공급 평수</span>
                             <span className="font-semibold text-slate-800 text-sm">{inq.spaceSize}</span>
                           </div>
                           <div>
-                            <span className="text-slate-400 block mb-0.5">구조 및 베란다 정보</span>
-                            <span className="font-semibold text-slate-800 text-sm">{inq.roomInfo || '베란다 2개'}</span>
+                            <span className="text-slate-400 block mb-0.5">베란다 정보</span>
+                            <span className="font-semibold text-slate-800 text-sm block">
+                              {(() => {
+                                const balconyPart = inq.roomInfo?.split('/').find(s => s.includes('베란다'))?.trim();
+                                return balconyPart || '베란다 2개';
+                              })()}
+                            </span>
                           </div>
                           <div>
                             <span className="text-slate-400 block mb-0.5">서비스</span>
@@ -377,16 +382,26 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
 
 
 
-                        {type === 'residential' && (
-                          (inq.additionalCare.includes('줄눈') || inq.additionalCare.includes('탄성코트')) && (
-                            <div>
-                              <span className="text-slate-400 block mb-0.5 text-xs">추가 서비스</span>
-                              <span className="font-medium text-slate-800">
-                                {inq.additionalCare.replace('줄눈 시공 및 피톤치드', '줄눈시공')}
+                        <div className="pt-2 border-t border-slate-100">
+                          <span className="text-slate-400 block mb-1.5 text-xs">추가 서비스</span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {['줄눈시공', '탄성코트'].map((service) => (
+                              <span
+                                key={service}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${
+                                  inq.additionalCare && inq.additionalCare.includes(service.replace('시공', ''))
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                    : 'bg-slate-100 text-slate-500 border-slate-200'
+                                }`}
+                              >
+                                {service}
                               </span>
-                            </div>
-                          )
-                        )}
+                            ))}
+                            {(!inq.additionalCare || inq.additionalCare === '없음') && (
+                              <span className="text-slate-500 text-xs py-1">신청 안 함</span>
+                            )}
+                          </div>
+                        </div>
 
                         <div className="pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
                           <span>개인정보 수집 및 이용 동의</span>
