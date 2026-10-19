@@ -54,6 +54,7 @@ export async function fetchFirestoreInquiries(env: any) {
   }
 
   const documents = data.documents || [];
+  console.log('Fetched Firestore Documents:', JSON.stringify(documents, null, 2));
   return documents.map((doc: any) => {
     const id = doc.name.split('/').pop();
     const fields = doc.fields || {};
