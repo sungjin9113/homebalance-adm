@@ -330,57 +330,49 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                       {/* Left: Detailed Cleaning Info */}
                       <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
-                        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 pb-3 border-b border-slate-100">
-                          <Layers className="w-4 h-4 text-blue-600" />
-                          <span>상세 청소 정보</span>
+                        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                            <Layers className="w-4 h-4 text-blue-600" />
+                            <span>고객 문의의 상세정보</span>
+                          </div>
+                          <span className="text-xs font-medium px-2.5 py-1 bg-blue-50 text-blue-700 rounded-full border border-blue-200">
+                            {inq.tag || '신규 문의'}
+                          </span>
+                        </div>
+                        <div>
+                          <h3 className="text-base font-bold text-slate-900">{inq.customerName}</h3>
+                          <p className="text-xs text-slate-500 mt-0.5">홈밸런스 · {inq.serviceType} · 접수일시: {inq.dateStr}</p>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4 text-xs">
-                          {type === 'residential' ? (
-                            <>
-                              <div>
-                                <span className="text-slate-400 block mb-0.5">신청인 성함</span>
-                                <span className="font-semibold text-slate-800 text-sm">{inq.customerName}</span>
-                              </div>
-                              <div>
-                                <span className="text-slate-400 block mb-0.5">연락처</span>
-                                <span className="font-mono font-semibold text-slate-800 text-sm">{inq.phone}</span>
-                              </div>
-                              <div>
-                                <span className="text-slate-400 block mb-0.5">희망 방문 일정</span>
-                                <span className="font-semibold text-slate-800 text-sm">{inq.desiredDate}</span>
-                              </div>
-                              <div>
-                                <span className="text-slate-400 block mb-0.5">작업 공간 크기</span>
-                                <span className="font-semibold text-slate-800 text-sm">{inq.spaceSize}</span>
-                              </div>
-                              <div>
-                                <span className="text-slate-400 block mb-0.5">구조 개수 정보</span>
-                                <span className="font-semibold text-slate-800 text-sm">{inq.roomInfo}</span>
-                              </div>
-                            </>
-                          ) : (
-                            <>
-                              <div>
-                                <span className="text-slate-400 block mb-0.5">신청인(고객사)</span>
-                                <span className="font-semibold text-slate-800 text-sm">{inq.customerName}</span>
-                              </div>
-                              <div>
-                                <span className="text-slate-400 block mb-0.5">연락처</span>
-                                <span className="font-mono font-semibold text-slate-800 text-sm">{inq.phone}</span>
-                              </div>
-                              <div>
-                                <span className="text-slate-400 block mb-0.5">공간형태</span>
-                                <span className="font-semibold text-slate-800 text-sm">{inq.housingStructure}</span>
-                              </div>
-                              {inq.serviceType.includes('정기청소') && inq.weeklyFrequency && (
-                                <div>
-                                  <span className="text-slate-400 block mb-0.5">투입 횟수</span>
-                                  <span className="font-semibold text-slate-800 text-sm">{inq.weeklyFrequency}</span>
-                                </div>
-                              )}
-                            </>
-                          )}
+                          <div>
+                            <span className="text-slate-400 block mb-0.5">신청인 성함</span>
+                            <span className="font-semibold text-slate-800 text-sm">{inq.customerName}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block mb-0.5">연락처</span>
+                            <span className="font-mono font-semibold text-slate-800 text-sm">{inq.phone}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block mb-0.5">희망 날짜</span>
+                            <span className="font-semibold text-slate-800 text-sm">{inq.desiredDate}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block mb-0.5">지역</span>
+                            <span className="font-semibold text-slate-800 text-sm truncate block">{inq.address}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block mb-0.5">공급 평수</span>
+                            <span className="font-semibold text-slate-800 text-sm">{inq.spaceSize}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block mb-0.5">구조 및 베란다 정보</span>
+                            <span className="font-semibold text-slate-800 text-sm">{inq.roomInfo || '베란다 2개'}</span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block mb-0.5">서비스</span>
+                            <span className="font-semibold text-slate-800 text-sm">{inq.serviceType}</span>
+                          </div>
                         </div>
 
 
@@ -395,6 +387,11 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                             </div>
                           )
                         )}
+
+                        <div className="pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
+                          <span>개인정보 수집 및 이용 동의</span>
+                          <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">동의</span>
+                        </div>
                       </div>
 
                       {/* Right: Status Update & Manager Assignment */}
