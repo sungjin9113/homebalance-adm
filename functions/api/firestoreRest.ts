@@ -53,43 +53,38 @@ export async function fetchFirestoreInquiries(env: any) {
     throw new Error(`Firestore GET error: ${JSON.stringify(data)}`);
   }
 
+  const parseFirestoreValue = (val: any): any => {
+    if (val.stringValue !== undefined) return val.stringValue;
+    if (val.integerValue !== undefined) return val.integerValue;
+    if (val.doubleValue !== undefined) return val.doubleValue;
+    if (val.booleanValue !== undefined) return val.booleanValue;
+    if (val.arrayValue !== undefined) return (val.arrayValue.values || []).map(parseFirestoreValue);
+    if (val.mapValue !== undefined) {
+      const obj: any = {};
+      Object.entries(val.mapValue.fields || {}).forEach(([k, v]) => { obj[k] = parseFirestoreValue(v); });
+      return obj;
+    }
+    return null;
+  };
+
   const documents = data.documents || [];
-  console.log('Fetched Firestore Documents:', JSON.stringify(documents, null, 2));
   return documents.map((doc: any) => {
     const id = doc.name.split('/').pop();
     const fields = doc.fields || {};
-    const parsed: any = { id };
+    const parsed: any = {};
     for (const [key, valObj] of Object.entries(fields) as [string, any]) {
-      const typeKey = Object.keys(valObj)[0];
-      parsed[key] = valObj[typeKey];
+      parsed[key] = parseFirestoreValue(valObj);
     }
 
-    let dateStr = parsed.dateStr;
-    const rawTime = parsed.createdAt || parsed.timestamp || parsed.date;
-    if (!dateStr && rawTime) {
-      try {
-        const d = new Date(rawTime);
-        if (!isNaN(d.getTime())) {
-          const yyyy = d.getFullYear();
-          const mm = String(d.getMonth() + 1).padStart(2, '0');
-          const dd = String(d.getDate()).padStart(2, '0');
-          const hours = d.getHours();
-          const minutes = String(d.getMinutes()).padStart(2, '0');
-          const ampm = hours >= 12 ? '오후' : '오전';
-          const h12 = hours % 12 || 12;
-          dateStr = `${yyyy}. ${mm}. ${dd}. ${ampm} ${h12}:${minutes}`;
-        }
-      } catch {
-        dateStr = String(rawTime);
-      }
-    }
+    const createdAt = parsed.createdAt || parsed.timestamp || parsed.date || new Date().toISOString();
 
     return {
       ...parsed,
       id,
       code: parsed.code || id.slice(0, 15),
-      dateStr: dateStr || '2026. 10. 15. 오전 10:00',
-      tag: parsed.tag || '신규',
+      createdAt,
+      dateStr: parsed.dateStr || new Date(createdAt).toLocaleString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+      tag: parsed.tag || '신규 문의',
       status: parsed.status || '대기 중',
       serviceType: parsed.serviceType || '입주청소',
       customerName: parsed.customerName || parsed.name || '고객',
@@ -97,14 +92,11 @@ export async function fetchFirestoreInquiries(env: any) {
       address: parsed.address || parsed.region || '주소 미입력',
       assignedManager: parsed.assignedManager || '상담사',
       desiredDate: parsed.desiredDate || '미정',
-      spaceSize: parsed.spaceSize || '평수 미입력',
-      housingStructure: parsed.housingStructure || '아파트',
-      roomInfo: parsed.roomInfo || '정보 없음',
-      detailedAddress: parsed.detailedAddress || parsed.address || '',
-      additionalCare: parsed.additionalCare || '없음',
+      spaceSize: parsed.spaceSize || parsed.pyeong || parsed.area || parsed.size || '평수 미입력',
+      roomInfo: parsed.balconyCount ? `베란다 ${parsed.balconyCount}개` : (parsed.roomInfo || '정보 없음'),
+      additionalCare: Array.isArray(parsed.additionalServices) ? parsed.additionalServices.join(', ') : (parsed.additionalCare || '없음'),
       memo: parsed.memo || '',
       category: parsed.category || 'residential',
-      createdAt: parsed.createdAt || new Date().toISOString(),
     };
   });
 }
