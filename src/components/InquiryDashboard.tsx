@@ -1,10 +1,15 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Inquiry } from '../data/mockInquiries';
-import { getRelativeTime, formatFullDate } from '../utils/dateUtils';
+import { 
+  getRelativeTime, 
+  formatKoreanDateTime, 
+  formatBalconyText, 
+  getSelectedAdditionalServices 
+} from '../utils/dateUtils';
 import { 
   FileSpreadsheet, RefreshCw, Search, Filter, Layers, TrendingUp, 
   Calendar, Clock, UserCheck, CheckCircle2, ChevronDown, ChevronUp, 
-  MapPin, Phone, User, Check, AlertCircle 
+  MapPin, Phone, User, Check, AlertCircle, Sparkles as SparklesIcon 
 } from 'lucide-react';
 
 interface InquiryDashboardProps {
@@ -21,10 +26,31 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
+  // Real-time now state updated every 15s and immediately on tab visibility change
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 15000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setNow(new Date());
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
   // Temporary local state for editing memos or statuses inside the expanded card
   const [editingMemos, setEditingMemos] = useState<{ [key: string]: string }>({});
 
-  // Filter logic
+  // Filter & Sort logic
   const { baseFiltered, filteredInquiries } = useMemo(() => {
     const base = inquiries.filter(item => {
       const cat = (item as any).category;
@@ -48,29 +74,40 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
       return matchSearch && matchStatus && matchService;
     });
     
-    // Sort by dateStr newest first
-    // Sort: 접수 일시 최신순 (createdAt 내림차순)
-    return { baseFiltered: base, filteredInquiries: filtered.sort((a, b) => {
-      const timeA = new Date(a.createdAt || a.dateStr).getTime() || 0;
-      const timeB = new Date(b.createdAt || b.dateStr).getTime() || 0;
-      if (timeB !== timeA) return timeB - timeA;
-      return b.id.localeCompare(a.id); // 보조 정렬
-    }) };
+    // Sort: 문의 접수 일시(createdAt) 최신순 (내림차순), createdAt이 없는 항목은 하단으로 정렬
+    const sorted = [...filtered].sort((a, b) => {
+      const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      if (timeB !== timeA) {
+        if (!timeA) return 1;
+        if (!timeB) return -1;
+        return timeB - timeA;
+      }
+      return (b.id || '').localeCompare(a.id || '');
+    });
+
+    return { baseFiltered: base, filteredInquiries: sorted };
   }, [inquiries, searchTerm, statusFilter, serviceFilter, type]);
 
-  // Summary counts based on tab-filtered list (baseFiltered)
   const totalCount = baseFiltered.length;
-  const thisMonthCount = baseFiltered.filter(i => (i.dateStr || '').includes('09.') || (i.dateStr || '').includes('10.')).length;
-  const todayCount = baseFiltered.filter(i => (i.dateStr || '').includes('10. 12')).length;
+  const todayStr = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const thisMonthPrefix = todayStr.slice(0, 8); // e.g., '2026. 10'
+
+  const todayCount = baseFiltered.filter(i => {
+    if (!i.createdAt) return false;
+    const itemDateStr = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(i.createdAt));
+    return itemDateStr === todayStr;
+  }).length;
+
+  const thisMonthCount = baseFiltered.filter(i => {
+    if (!i.createdAt) return false;
+    const itemDateStr = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(i.createdAt));
+    return itemDateStr.startsWith(thisMonthPrefix);
+  }).length;
+
   const pendingCount = baseFiltered.filter(i => i.status === '대기 중').length;
   const consultingCount = baseFiltered.filter(i => i.status === '상담 중').length;
   const completedCount = baseFiltered.filter(i => i.status === '상담 완료').length;
-  const [currentTime, setCurrentTime] = useState(new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 60000);
-    return () => clearInterval(timer);
-  }, []);
 
   const totalPages = Math.ceil(filteredInquiries.length / itemsPerPage) || 1;
   const paginatedInquiries = filteredInquiries.slice(
@@ -292,15 +329,22 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                   className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none"
                 >
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-3 text-xs">
+                    <div className="flex items-center gap-2.5 text-xs flex-wrap">
                       <span className="font-mono text-slate-500">{inq.code}</span>
                       <span className="text-slate-300">·</span>
-                      <span className="text-slate-500" title={formatFullDate(inq.createdAt || inq.dateStr)}>
-                        {getRelativeTime(inq.createdAt || inq.dateStr)}
-                      </span>
+                      {inq.createdAt ? (
+                        <span 
+                          className="font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded cursor-help border border-blue-100 hover:bg-blue-100 transition-colors" 
+                          title={`접수일시: ${formatKoreanDateTime(inq.createdAt)}`}
+                        >
+                          {getRelativeTime(inq.createdAt, now)}
+                        </span>
+                      ) : (
+                        <span className="text-slate-500">{inq.dateStr}</span>
+                      )}
                       <span className="text-slate-300">·</span>
                       <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600">
-                        {inq.tag}
+                        {inq.tag || '신규 문의'}
                       </span>
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor}`}>
                         {inq.status}
@@ -320,7 +364,7 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
 
                     <div className="flex items-center gap-1 text-xs text-slate-500">
                       <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate">{inq.address.split(' ').slice(0, 2).join(' ')}</span>
+                      <span className="truncate">{inq.address}</span>
                     </div>
                   </div>
 
@@ -374,7 +418,9 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                           </div>
                           <div>
                             <span className="text-slate-400 block mb-0.5">지역</span>
-                            <span className="font-semibold text-slate-800 text-sm truncate block">{inq.address.split(' ').slice(0, 2).join(' ')}</span>
+                            <span className="font-semibold text-slate-800 text-sm truncate block" title={inq.address}>
+                              {inq.address}
+                            </span>
                           </div>
                           <div>
                             <span className="text-slate-400 block mb-0.5">공급 평수</span>
@@ -383,12 +429,13 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                           <div>
                             <span className="text-slate-400 block mb-0.5">베란다 개수</span>
                             <span className="font-semibold text-slate-800 text-sm block">
-                              {(() => {
-                                const balconyPart = inq.roomInfo?.split('/').find(s => s.includes('베란다'))?.trim();
-                                if (!balconyPart) return '정보 없음';
-                                const match = balconyPart.match(/\d+/);
-                                return match ? `베란다 ${match[0]}개` : balconyPart.replace(/개개/g, '개');
-                              })()}
+                              {formatBalconyText(inq.balconyCount, inq.roomInfo)}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-slate-400 block mb-0.5">주거 형태</span>
+                            <span className="font-semibold text-slate-800 text-sm block">
+                              {inq.housingStructure || inq.housingType || inq.dwellingType || '아파트'}
                             </span>
                           </div>
                           <div>
@@ -397,30 +444,41 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                           </div>
                         </div>
 
-                        {inq.additionalCare && inq.additionalCare !== '없음' && (
-                          <div className="pt-2 border-t border-slate-100">
-                            <span className="text-slate-400 block mb-1.5 text-xs">추가 서비스</span>
-                            <div className="flex flex-wrap gap-1.5">
-                              {['줄눈시공', '탄성코트']
-                                .filter((service) => {
-                                  const searchKey = service.replace('시공', '');
-                                  return inq.additionalCare && inq.additionalCare.includes(searchKey);
-                                })
-                                .map((service) => (
+                        {(() => {
+                          const services = getSelectedAdditionalServices(inq);
+                          if (services.length === 0 && (!inq.additionalCare || inq.additionalCare === '없음')) return null;
+                          return (
+                            <div className="pt-2 border-t border-slate-100">
+                              <span className="text-slate-400 block mb-1.5 text-xs">추가 서비스</span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {services.map((service) => (
                                   <span
                                     key={service}
-                                    className="px-2.5 py-1 rounded-lg text-xs font-medium border bg-blue-50 text-blue-700 border-blue-200"
+                                    className="px-2.5 py-1 rounded-lg text-xs font-semibold border bg-blue-50 text-blue-700 border-blue-200"
                                   >
                                     {service}
                                   </span>
                                 ))}
+                              </div>
                             </div>
+                          );
+                        })()}
+
+                        {(inq.customerMemo || inq.specialRequests || inq.message) && (
+                          <div className="pt-2 border-t border-slate-100 text-xs">
+                            <span className="text-slate-400 block mb-1">고객 요청사항</span>
+                            <p className="text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-200 leading-relaxed">
+                              {inq.customerMemo || inq.specialRequests || inq.message}
+                            </p>
                           </div>
                         )}
 
                         <div className="pt-2 border-t border-slate-100 text-xs text-slate-500 flex items-center justify-between">
                           <span>개인정보 수집 및 이용 동의</span>
-                          <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">동의</span>
+                          <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
+                            <Check className="w-3 h-3 text-emerald-600" />
+                            동의
+                          </span>
                         </div>
                       </div>
 
@@ -572,12 +630,3 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
     </div>
   );
 };
-
-// Helper Sparkles icon component
-function SparklesIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
-      <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
-    </svg>
-  );
-}

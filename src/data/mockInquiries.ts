@@ -44,7 +44,32 @@ export interface Review {
   status: '게시중' | '숨김처리';
 }
 
-export const initialInquiries: Inquiry[] = [];
+export const initialInquiries: Inquiry[] = [
+  {
+    id: 'inq-preview-1',
+    code: 'HB-20261019-001',
+    createdAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(), // 15분 전
+    dateStr: '2026. 10. 19. 오전 10:15',
+    tag: '신규 문의',
+    status: '대기 중',
+    serviceType: '입주청소',
+    customerName: '홍길동',
+    phone: '010-1234-5678',
+    desiredDate: '2026-10-25',
+    address: '서울특별시 강남',
+    detailedAddress: '',
+    spaceSize: '34평',
+    balconyCount: '베란다 3개',
+    roomInfo: '베란다 3개',
+    housingStructure: '아파트',
+    additionalServices: ['줄눈시공', '탄성코트'],
+    additionalCare: '줄눈시공, 탄성코트',
+    assignedManager: '상담사',
+    memo: '',
+    agreePrivacy: true,
+    category: 'residential',
+  },
+];
 
 export const mockPartners: Partner[] = [
   { id: 'p1', name: '이희주', region: '서울/경기 북부', phone: '010-1111-2222', rating: 4.95, completedJobs: 142, status: '활동중', joinedDate: '2024-03-12' },
