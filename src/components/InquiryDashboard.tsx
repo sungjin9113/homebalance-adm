@@ -388,7 +388,9 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                             <span className="font-semibold text-slate-800 text-sm block">
                               {(() => {
                                 const balconyPart = inq.roomInfo?.split('/').find(s => s.includes('베란다'))?.trim();
-                                return balconyPart || '베란다 2개';
+                                if (!balconyPart) return '정보 없음';
+                                // '베란다 3개개' -> '베란다 3개'
+                                return balconyPart.replace(/개개/g, '개');
                               })()}
                             </span>
                           </div>
@@ -398,26 +400,19 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                           </div>
                         </div>
 
-
-
                         <div className="pt-2 border-t border-slate-100">
                           <span className="text-slate-400 block mb-1.5 text-xs">추가 서비스</span>
                           <div className="flex flex-wrap gap-1.5">
-                            {['줄눈시공', '탄성코트'].map((service) => (
-                              <span
-                                key={service}
-                                className={`px-2.5 py-1 rounded-lg text-xs font-medium border ${
-                                  inq.additionalCare && inq.additionalCare.includes(service.replace('시공', ''))
-                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                    : 'bg-slate-100 text-slate-500 border-slate-200'
-                                }`}
-                              >
-                                {service}
-                              </span>
-                            ))}
-                            {(!inq.additionalCare || inq.additionalCare === '없음') && (
-                              <span className="text-slate-500 text-xs py-1">신청 안 함</span>
-                            )}
+                            {['줄눈시공', '탄성코트']
+                              .filter((service) => inq.additionalCare && inq.additionalCare.includes(service.replace('시공', '')))
+                              .map((service) => (
+                                <span
+                                  key={service}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-medium border bg-blue-50 text-blue-700 border-blue-200"
+                                >
+                                  {service}
+                                </span>
+                              ))}
                           </div>
                         </div>
 
