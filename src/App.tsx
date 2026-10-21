@@ -34,20 +34,27 @@ export default function App() {
   }, []);
 
   const fetchInquiries = useCallback(async () => {
+    const fetchStart = performance.now();
     try {
-      const response = await fetch('/api/inquiries', { credentials: 'include' });
+      const response = await fetch('/api/inquiries', { 
+        credentials: 'include',
+        headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' }
+      });
       if (response.status === 401) {
         setIsLoggedIn(false);
         return;
       }
       const text = await response.text();
       const data = text ? JSON.parse(text) : [];
+      const fetchEnd = performance.now();
+
       if (Array.isArray(data)) {
+        console.log(`[Edge 실시간 진단] 데이터 수신 완료 - 소요시간: ${(fetchEnd - fetchStart).toFixed(2)}ms, 건수: ${data.length}`);
         setInquiries(data);
       }
       setIsLoading(false);
     } catch (e) {
-      console.error('Failed to fetch inquiries:', e);
+      console.error('[Edge 실시간 진단] 데이터 수신 오류:', e);
       setIsLoading(false);
     }
   }, []);
