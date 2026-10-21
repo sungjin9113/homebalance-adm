@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Bell, Volume2, VolumeX, CheckCircle, ExternalLink, ShieldCheck, AlertCircle } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Bell, Volume2, VolumeX, CheckCircle, ExternalLink, ShieldCheck, AlertCircle, Play } from 'lucide-react';
 import { Inquiry } from '../data/mockInquiries';
 
 interface NotificationCenterProps {
@@ -29,7 +29,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ inquirie
   );
   const [permissionBannerDismissed, setPermissionBannerDismissed] = useState(false);
 
-  const prevInquiriesRef = useRef<Set<string>>(new Set());
+  const prevInquiriesMapRef = useRef<Map<string, Inquiry>>(new Map());
   const isInitialLoadRef = useRef<boolean>(true);
   const audioContextRef = useRef<AudioContext | null>(null);
 
@@ -39,7 +39,7 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ inquirie
   }, [soundEnabled]);
 
   // Play synthetic short clear chime using Web Audio API
-  const playChime = () => {
+  const playChime = useCallback(() => {
     if (!soundEnabled) return;
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
@@ -69,9 +69,9 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ inquirie
       osc.start(now);
       osc.stop(now + 0.5);
     } catch (e) {
-      console.error('Audio play error:', e);
+      console.error('[알림 진단] 알림음 재생 실패:', e);
     }
-  };
+  }, [soundEnabled]);
 
   const requestNotificationPermission = async () => {
     if (!('Notification' in window)) {
@@ -81,87 +81,135 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ inquirie
     try {
       const perm = await Notification.requestPermission();
       setNotificationPermission(perm);
+      console.log('[알림 진단] 브라우저 알림 권한:', perm);
       if (perm === 'granted') {
         alert('데스크톱 알림 권한이 허용되었습니다. 이제 신규 접수 시 알림이 전송됩니다.');
       } else if (perm === 'denied') {
         alert('알림 권한이 차단되었습니다. 브라우저 설정에서 알림 권한을 허용해 주세요.');
       }
     } catch (e) {
-      console.error('Permission request failed:', e);
+      console.error('[알림 진단] 권한 요청 오류:', e);
     }
   };
 
-  // Check new inquiries and trigger notifications
+  // Core notification execution function
+  const triggerNewInquiryNotification = useCallback((item: Inquiry, isTest = false) => {
+    console.log('[알림 진단] 신규 문의 감지 / 테스트 실행, 문서 ID:', item.id);
+
+    const koreanTimeFormatter = new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+
+    const createdAtDate = item.createdAt ? new Date(item.createdAt) : new Date();
+    const timeStr = koreanTimeFormatter.format(createdAtDate);
+
+    // Add to Notification Center state
+    const newNotif: NotificationItem = {
+      id: `notif-${item.id}-${Date.now()}`,
+      inqId: item.id,
+      customerName: item.customerName || '고객',
+      serviceType: item.serviceType || '일반청소',
+      createdAt: item.createdAt || new Date().toISOString(),
+      timeStr,
+      isRead: false,
+    };
+
+    setNotifications(prev => [newNotif, ...prev]);
+
+    // Play sound
+    playChime();
+
+    // Check permission and trigger Web Desktop Notification
+    console.log('[알림 진단] 브라우저 알림 권한:', Notification.permission);
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        console.log('[알림 진단] Notification API 호출');
+        const notificationTitle = isTest ? '🔔 [테스트] 홈밸런스 신규 상담 접수' : '🔔 홈밸런스 신규 상담 접수';
+        const notificationBody = `새로운 청소 상담이 접수되었습니다.\n고객명: ${item.customerName || '고객'}\n서비스: ${item.serviceType || '일반청소'}\n접수시간: ${timeStr}`;
+
+        const notification = new Notification(notificationTitle, {
+          body: notificationBody,
+          icon: '/favicon.ico',
+        });
+
+        notification.onclick = () => {
+          window.focus();
+          onSelectInquiry(item.id);
+          notification.close();
+        };
+
+        console.log('[알림 진단] 브라우저 알림 생성 성공');
+      } catch (e: any) {
+        console.error('[알림 진단] 알림 생성 실패: 오류 메시지', e?.message || e);
+      }
+    } else {
+      console.warn('[알림 진단] 알림 생성 실패: 권한이 granted가 아님 (현재:', Notification.permission, ')');
+    }
+  }, [playChime, onSelectInquiry]);
+
+  // Test Notification Handler
+  const handleTestNotification = () => {
+    const testInquiry: Inquiry = {
+      id: `test-${Date.now()}`,
+      code: `HB-${Date.now()}`,
+      customerName: '홍길동',
+      phone: '010-1234-5678',
+      serviceType: '입주청소',
+      address: '서울특별시 강남구 테헤란로 123',
+      detailedAddress: '101동 1004호',
+      spaceSize: '32평',
+      balconyCount: '베란다 3개',
+      desiredDate: '2026-10-25 오전 10:00',
+      additionalCare: '줄눈시공, 탄성코트',
+      customerMemo: '테스트 알림입니다.',
+      status: '대기 중',
+      assignedManager: '상담사',
+      createdAt: new Date().toISOString(),
+      agreePrivacy: true,
+    };
+
+    triggerNewInquiryNotification(testInquiry, true);
+  };
+
+  // Check new inquiries and trigger notifications on Firestore inquiries update
   useEffect(() => {
+    console.log('[알림 진단] Firestore 실시간 데이터 수신, 총 건수:', inquiries?.length || 0);
     if (!inquiries || inquiries.length === 0) return;
 
     if (isInitialLoadRef.current) {
       // Initialize existing IDs without triggering notifications
-      inquiries.forEach(item => prevInquiriesRef.current.add(item.id));
+      inquiries.forEach(item => {
+        prevInquiriesMapRef.current.set(item.id, item);
+      });
       isInitialLoadRef.current = false;
+      console.log('[알림 진단] 최초 스냅샷 처리 완료, 기존 문서 수:', prevInquiriesMapRef.current.size);
       return;
     }
 
-    const currentIds = new Set(inquiries.map(i => i.id));
     const newItems: Inquiry[] = [];
 
     inquiries.forEach(item => {
-      if (!prevInquiriesRef.current.has(item.id)) {
+      const existing = prevInquiriesMapRef.current.get(item.id);
+      if (!existing) {
+        // Completely new document added to Firestore
         newItems.push(item);
-        prevInquiriesRef.current.add(item.id);
+        prevInquiriesMapRef.current.set(item.id, item);
+      } else {
+        // Update existing document (status/manager changes etc.) -> Do NOT trigger notification
+        prevInquiriesMapRef.current.set(item.id, item);
       }
     });
 
     if (newItems.length > 0) {
-      playChime();
-
-      const koreanTimeFormatter = new Intl.DateTimeFormat('ko-KR', {
-        timeZone: 'Asia/Seoul',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      });
-
+      console.log('[알림 진단] 새로운 문서 감지됨, 건수:', newItems.length);
       newItems.forEach(item => {
-        const createdAtDate = item.createdAt ? new Date(item.createdAt) : new Date();
-        const timeStr = koreanTimeFormatter.format(createdAtDate);
-
-        // Add to Notification Center state
-        const newNotif: NotificationItem = {
-          id: `notif-${item.id}-${Date.now()}`,
-          inqId: item.id,
-          customerName: item.customerName || '고객',
-          serviceType: item.serviceType || '일반청소',
-          createdAt: item.createdAt || new Date().toISOString(),
-          timeStr,
-          isRead: false,
-        };
-
-        setNotifications(prev => [newNotif, ...prev]);
-
-        // Trigger Web Desktop Notification if permitted
-        if ('Notification' in window && Notification.permission === 'granted') {
-          try {
-            const notificationTitle = '🔔 홈밸런스 신규 상담 접수';
-            const notificationBody = `새로운 청소 상담이 접수되었습니다.\n고객명: ${item.customerName}\n서비스: ${item.serviceType}\n접수시간: ${timeStr}`;
-
-            const notification = new Notification(notificationTitle, {
-              body: notificationBody,
-              icon: '/favicon.ico',
-            });
-
-            notification.onclick = () => {
-              window.focus();
-              onSelectInquiry(item.id);
-              notification.close();
-            };
-          } catch (e) {
-            console.error('Desktop notification error:', e);
-          }
-        }
+        triggerNewInquiryNotification(item, false);
       });
     }
-  }, [inquiries, onSelectInquiry]);
+  }, [inquiries, triggerNewInquiryNotification]);
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
 
@@ -176,7 +224,17 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ inquirie
   };
 
   return (
-    <div className="relative flex items-center gap-3">
+    <div className="relative flex items-center gap-2.5">
+      {/* Test Notification Button */}
+      <button
+        onClick={handleTestNotification}
+        className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 shadow-sm"
+        title="테스트 알림 발생 (클릭 시 바탕화면 알림 테스트)"
+      >
+        <Play className="w-3.5 h-3.5 fill-blue-600" />
+        <span>알림 테스트</span>
+      </button>
+
       {/* Browser Notification Permission Banner / Button if not granted */}
       {notificationPermission !== 'granted' && !permissionBannerDismissed && (
         <div className="hidden md:flex items-center gap-2 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-lg text-xs text-blue-800">
