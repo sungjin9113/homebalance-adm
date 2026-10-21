@@ -236,6 +236,10 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ inquirie
         newItems.push(item);
         prevInquiriesMapRef.current.set(item.id, item);
       } else {
+        if (existing.status !== item.status || existing.assignedManager !== item.assignedManager) {
+          const updateTime = new Date().toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
+          console.log(`[상담 동기화 진단] 다른 브라우저/창에서 변경 수신 - 문서 ID: ${item.id}, 변경된 상태: ${item.status}, 담당자: ${item.assignedManager}, 수신시각: ${updateTime}`);
+        }
         prevInquiriesMapRef.current.set(item.id, item);
       }
     });

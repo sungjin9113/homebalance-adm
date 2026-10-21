@@ -69,9 +69,14 @@ export default function App() {
   };
 
   const handleUpdateInquiry = async (updated: Inquiry) => {
+    const startTime = performance.now();
+    const timeStr = new Date().toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
+    
+    console.log(`[상담 동기화 진단] 상태/담당자 변경 요청 - 문서 ID: ${updated.id}, 상태: ${updated.status}, 담당자: ${updated.assignedManager}, 요청시각: ${timeStr}`);
+
     setInquiries(inquiries.map(item => item.id === updated.id ? updated : item));
     try {
-      await fetch('/api/inquiries', {
+      const res = await fetch('/api/inquiries', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -82,8 +87,15 @@ export default function App() {
           memo: updated.memo,
         }),
       });
+
+      if (res.ok) {
+        const endTime = performance.now();
+        console.log(`[상담 동기화 진단] Firestore 저장 완료 - 문서 ID: ${updated.id}, 소요시간: ${(endTime - startTime).toFixed(2)}ms`);
+      } else {
+        console.error(`[상담 동기화 진단] Firestore 저장 실패 - 문서 ID: ${updated.id}`);
+      }
     } catch (e) {
-      console.error('Failed to update inquiry:', e);
+      console.error('[상담 동기화 진단] 저장 중 오류 발생:', e);
     }
   };
 
