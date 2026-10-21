@@ -55,7 +55,7 @@ export default function App() {
   useEffect(() => {
     if (isLoggedIn === true) {
       fetchInquiries();
-      const interval = setInterval(fetchInquiries, 30000); // 30초마다 자동 갱신
+      const interval = setInterval(fetchInquiries, 3000); // 3초마다 고속 자동 갱신
       return () => clearInterval(interval);
     } else if (isLoggedIn === false) {
       setIsLoading(false);
