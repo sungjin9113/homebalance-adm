@@ -133,9 +133,19 @@ export default function App() {
     return <Login onLoginSuccess={handleLoginSuccess} />;
   }
 
+  const handleSelectInquiry = (inqId: string) => {
+    setCurrentTab('inquiries');
+    // We can also trigger expansion if needed or just switch tab
+  };
+
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col font-sans text-slate-900 antialiased selection:bg-blue-600 selection:text-white">
-      <Header onGoToUserView={handleGoToUserView} onLogout={handleLogout} />
+      <Header 
+        onGoToUserView={handleGoToUserView} 
+        onLogout={handleLogout} 
+        inquiries={inquiries} 
+        onSelectInquiry={handleSelectInquiry} 
+      />
       <div className="flex-1 flex overflow-hidden">
         <Sidebar currentTab={currentTab} onTabChange={setCurrentTab} counts={counts} />
         <main className="flex-1 overflow-y-auto p-6 lg:p-8">

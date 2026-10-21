@@ -1,12 +1,16 @@
 import React from 'react';
 import { LogOut, Home, Sparkles } from 'lucide-react';
+import { NotificationCenter } from './NotificationCenter';
+import { Inquiry } from '../data/mockInquiries';
 
 interface HeaderProps {
   onGoToUserView: () => void;
   onLogout: () => void;
+  inquiries: Inquiry[];
+  onSelectInquiry: (inquiryId: string) => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onGoToUserView, onLogout }) => {
+export const Header: React.FC<HeaderProps> = ({ onGoToUserView, onLogout, inquiries, onSelectInquiry }) => {
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-30 px-6 py-3.5 flex items-center justify-between">
       {/* Left: Go to user view button */}
@@ -26,14 +30,17 @@ export const Header: React.FC<HeaderProps> = ({ onGoToUserView, onLogout }) => {
         <span className="text-base font-bold text-slate-900 tracking-tight">홈밸런스 대시보드</span>
       </div>
 
-      {/* Right: Logout button */}
-      <button
-        onClick={onLogout}
-        className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors"
-      >
-        <LogOut className="w-4 h-4" />
-        <span>로그아웃</span>
-      </button>
+      {/* Right: Notification Center & Logout button */}
+      <div className="flex items-center gap-3">
+        <NotificationCenter inquiries={inquiries} onSelectInquiry={onSelectInquiry} />
+        <button
+          onClick={onLogout}
+          className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>로그아웃</span>
+        </button>
+      </div>
     </header>
   );
 };
