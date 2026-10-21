@@ -133,7 +133,8 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ inquirie
         const notification = new Notification(notificationTitle, {
           body: notificationBody,
           icon: '/favicon.ico',
-        });
+          requireInteraction: true,
+        } as any);
 
         notification.onclick = () => {
           window.focus();
