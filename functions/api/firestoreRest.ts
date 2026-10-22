@@ -213,7 +213,19 @@ export async function fetchFirestoreInquiries(env: any) {
       parsed[key] = parseFirestoreValue(valObj);
     }
 
-    const serviceType = parsed.serviceType || (parsed.cleaningType === 'regular' ? '정기청소' : parsed.cleaningType === 'one-time' ? '일회성 대청소' : '입주청소');
+    const rawSido = parsed.sido || '';
+    const rawSigungu = parsed.sigungu || '';
+    const constructedAddress = (rawSido || rawSigungu) ? `${rawSido} ${rawSigungu}`.trim() : '';
+
+    const rawServiceType = parsed.serviceType || parsed.cleaningType || '';
+    const serviceType = rawServiceType === 'regular' ? '정기청소' : rawServiceType === 'one_time' ? '일회성 대청소' : (rawServiceType || '입주청소');
+
+    const rawSpaceType = parsed.spaceType || '';
+    const spaceType = rawSpaceType === 'office' ? '사무실' : rawSpaceType === 'store' ? '상가' : rawSpaceType === 'hospital' ? '병원' : rawSpaceType === 'academy' ? '학원' : (rawSpaceType || '사무실/상가');
+
+    const rawStatus = parsed.status || '';
+    const status = rawStatus === 'new' ? '대기 중' : rawStatus === 'consulting' ? '상담 중' : rawStatus === 'completed' ? '상담 완료' : (rawStatus || '대기 중');
+
     const createdAt = extractCreatedAt(parsed, doc);
     const dateStr = parsed.dateStr || (createdAt ? formatKoreanDate(createdAt) : '2026. 10. 15. 오전 10:00');
 
@@ -227,14 +239,15 @@ export async function fetchFirestoreInquiries(env: any) {
       createdAt,
       dateStr,
       tag: parsed.tag || '신규 문의',
-      status: parsed.status || '대기 중',
+      status,
       serviceType,
-      customerName: parsed.customerName || parsed.name || '고객',
+      spaceType,
+      customerName: parsed.customerName || parsed.name || '고객사',
       phone: parsed.phone || parsed.phoneNumber || '010-0000-0000',
-      address: normalizeAddress(parsed),
+      address: constructedAddress || normalizeAddress(parsed),
       detailedAddress: parsed.detailedAddress || parsed.addressDetail || '',
-      housingStructure: parsed.housingStructure || parsed.housingType || parsed.dwellingType || parsed.dwellingInfo || parsed.buildingType || '아파트',
-      assignedManager: parsed.assignedManager || '상담사',
+      housingStructure: spaceType,
+      assignedManager: parsed.assignedManager || parsed.assignedTo || '상담사',
       desiredDate: parsed.desiredDate || '미정',
       spaceSize: normalizeSpaceSize(parsed),
       roomInfo: normalizeBalcony(parsed),
@@ -242,8 +255,8 @@ export async function fetchFirestoreInquiries(env: any) {
       additionalCare: normalizeAdditionalCare(parsed),
       additionalServices: parsed.additionalServices || [],
       memo: parsed.memo || '',
-      customerMemo: parsed.customerMemo || parsed.customerNotes || parsed.specialRequests || parsed.message || parsed.content || '',
-      agreePrivacy: parsed.agreePrivacy ?? parsed.privacyConsent ?? true,
+      customerMemo: parsed.customerMemo || parsed.customerNotes || parsed.specialRequests || parsed.additionalRequests || parsed.message || parsed.content || '',
+      agreePrivacy: parsed.agreePrivacy ?? parsed.privacyAgreed ?? parsed.privacyConsent ?? true,
       category,
     };
   });
