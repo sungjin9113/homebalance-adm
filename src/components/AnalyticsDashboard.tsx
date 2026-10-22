@@ -1,123 +1,488 @@
-import React, { useState } from 'react';
-import { BarChart3, ChevronLeft, ChevronRight } from 'lucide-react';
-import { initialInquiries } from '../data/mockInquiries';
+import React, { useState, useMemo } from 'react';
+import { BarChart3, TrendingUp, Layers, Building2, Calendar, MapPin, Filter, FileSpreadsheet } from 'lucide-react';
+import { Inquiry } from '../data/mockInquiries';
+import { formatAddressWithDistrict } from '../utils/dateUtils';
 
-export const AnalyticsDashboard: React.FC = () => {
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 8, 1)); // Sept 2026
-  const [selectedDateCount, setSelectedDateCount] = useState<number | null>(null);
+interface AnalyticsDashboardProps {
+  inquiries: Inquiry[];
+}
 
-  const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
-  const firstDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1).getDay();
+export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquiries }) => {
+  const currentYear = new Date().getFullYear();
+  const [selectedYear, setSelectedYear] = useState<string>(String(currentYear));
+  const [selectedMonth, setSelectedMonth] = useState<string>('전체');
+  const [businessType, setBusinessType] = useState<string>('전체');
+  const [serviceCategory, setServiceCategory] = useState<string>('전체');
+  const [selectedSido, setSelectedSido] = useState<string>('전체');
+  const [showAllRegions, setShowAllRegions] = useState<boolean>(false);
 
-  const getCountForDate = (day: number) => {
-    const dateStr = `${currentDate.getFullYear()}. ${String(currentDate.getMonth() + 1).padStart(2, '0')}. ${String(day).padStart(2, '0')}.`;
-    return initialInquiries.filter(i => i.dateStr.startsWith(dateStr)).length;
+  // Available years from inquiries or default current/past years
+  const availableYears = useMemo(() => {
+    const yearsSet = new Set<string>();
+    yearsSet.add(String(currentYear));
+    yearsSet.add('2026');
+    yearsSet.add('2027');
+    inquiries.forEach(i => {
+      if (i.createdAt) {
+        const y = new Date(i.createdAt).getFullYear();
+        if (!isNaN(y)) yearsSet.add(String(y));
+      }
+    });
+    return Array.from(yearsSet).sort((a, b) => Number(b) - Number(a));
+  }, [inquiries, currentYear]);
+
+  // Helper to determine business type (residential vs commercial)
+  const getBusinessType = (item: any) => {
+    const cat = item.category;
+    if (cat === 'commercial' || item.source === 'commercial') return 'commercial';
+    if (cat === 'residential' || item.source === 'residential') return 'residential';
+    const st = item.serviceType || '';
+    if (st.includes('상가') || st.includes('사무실') || st.includes('정기청소')) return 'commercial';
+    return 'residential';
   };
 
-  const handleDateClick = (day: number) => {
-    setSelectedDateCount(getCountForDate(day));
-  };
+  // Filter inquiries based on year, month, businessType, serviceCategory
+  const filteredInquiries = useMemo(() => {
+    return inquiries.filter(item => {
+      if (!item.createdAt) return false;
+      const d = new Date(item.createdAt);
+      if (isNaN(d.getTime())) return false;
+
+      // Year filter (Korea timezone year)
+      const itemYear = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(d);
+      if (itemYear !== selectedYear) return false;
+
+      // Month filter
+      if (selectedMonth !== '전체') {
+        const itemMonth = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(d);
+        if (itemMonth !== selectedMonth.replace('월', '')) return false;
+      }
+
+      // Business Type filter
+      const bType = getBusinessType(item);
+      if (businessType === 'residential' && bType !== 'residential') return false;
+      if (businessType === 'commercial' && bType !== 'commercial') return false;
+
+      // Service Category filter
+      if (serviceCategory !== '전체') {
+        const st = item.serviceType || '';
+        if (serviceCategory === '입주청소' && !st.includes('입주청소')) return false;
+        if (serviceCategory === '이사청소' && !st.includes('이사청소')) return false;
+        if (serviceCategory === '거주청소' && !st.includes('거주청소')) return false;
+        if (serviceCategory === '정기청소' && !st.includes('정기청소')) return false;
+        if (serviceCategory === '일회성 대청소' && !st.includes('일회성 대청소')) return false;
+      }
+
+      return true;
+    });
+  }, [inquiries, selectedYear, selectedMonth, businessType, serviceCategory]);
+
+  // Summary counts
+  const totalCount = filteredInquiries.length;
+  const residentialCount = filteredInquiries.filter(i => getBusinessType(i) === 'residential').length;
+  const commercialCount = filteredInquiries.filter(i => getBusinessType(i) === 'commercial').length;
+
+  const resRatio = totalCount > 0 ? Math.round((residentialCount / totalCount) * 100) : 0;
+  const comRatio = totalCount > 0 ? Math.round((commercialCount / totalCount) * 100) : 0;
+
+  // Service breakdown counts
+  const serviceCounts = useMemo(() => {
+    let moveIn = 0, moveOut = 0, liveIn = 0, regular = 0, oneTime = 0;
+    filteredInquiries.forEach(i => {
+      const st = i.serviceType || '';
+      if (st.includes('입주청소')) moveIn++;
+      else if (st.includes('이사청소')) moveOut++;
+      else if (st.includes('거주청소')) liveIn++;
+      else if (st.includes('정기청소')) regular++;
+      else if (st.includes('일회성 대청소')) oneTime++;
+      else {
+        // Fallback default
+        if (getBusinessType(i) === 'commercial') regular++;
+        else moveIn++;
+      }
+    });
+    return { moveIn, moveOut, liveIn, regular, oneTime };
+  }, [filteredInquiries]);
+
+  // Monthly breakdown for selected year & business filter
+  const monthlyData = useMemo(() => {
+    const months = Array.from({ length: 12 }, (_, i) => ({
+      monthNum: i + 1,
+      monthName: `${i + 1}월`,
+      moveIn: 0,
+      moveOut: 0,
+      liveIn: 0,
+      regular: 0,
+      oneTime: 0,
+      total: 0,
+      residentialTotal: 0,
+      commercialTotal: 0,
+    }));
+
+    filteredInquiries.forEach(i => {
+      if (!i.createdAt) return;
+      const d = new Date(i.createdAt);
+      if (isNaN(d.getTime())) return;
+      const mStr = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(d);
+      const mIdx = Number(mStr) - 1;
+      if (mIdx >= 0 && mIdx < 12) {
+        const row = months[mIdx];
+        row.total++;
+        const bType = getBusinessType(i);
+        if (bType === 'residential') row.residentialTotal++;
+        else row.commercialTotal++;
+
+        const st = i.serviceType || '';
+        if (st.includes('입주청소')) row.moveIn++;
+        else if (st.includes('이사청소')) row.moveOut++;
+        else if (st.includes('거주청소')) row.liveIn++;
+        else if (st.includes('정기청소')) row.regular++;
+        else if (st.includes('일회성 대청소')) row.oneTime++;
+        else {
+          if (bType === 'commercial') row.regular++;
+          else row.moveIn++;
+        }
+      }
+    });
+    return months;
+  }, [filteredInquiries]);
+
+  const maxMonthlyTotal = Math.max(...monthlyData.map(m => m.total), 1);
+
+  // Available Sido list from filtered inquiries
+  const availableSidoList = useMemo(() => {
+    const sidos = new Set<string>();
+    inquiries.forEach(i => {
+      const addr = i.address || '';
+      const firstToken = addr.split(' ')[0];
+      if (firstToken && (firstToken.includes('시') || firstToken.includes('도') || firstToken.includes('특별') || firstToken.includes('광역'))) {
+        sidos.add(firstToken);
+      }
+    });
+    return ['전국', ...Array.from(sidos)];
+  }, [inquiries]);
+
+  // Region breakdown (Sigungu or Sido ranking)
+  const regionStats = useMemo(() => {
+    const map = new Map<string, number>();
+    filteredInquiries.forEach(i => {
+      const addr = i.address || '지역 미입력';
+      let key = addr;
+      if (selectedSido !== '전국') {
+        if (!addr.startsWith(selectedSido)) return;
+        const tokens = addr.split(' ');
+        key = tokens.slice(1, 3).join(' ') || tokens[1] || selectedSido;
+      } else {
+        const tokens = addr.split(' ');
+        key = tokens.slice(0, 2).join(' ') || tokens[0] || '기타';
+      }
+      map.set(key, (map.get(key) || 0) + 1);
+    });
+
+    const list = Array.from(map.entries()).map(([name, count]) => ({
+      name,
+      count,
+      ratio: totalCount > 0 ? Math.round((count / totalCount) * 100) : 0,
+    }));
+
+    list.sort((a, b) => b.count - a.count);
+    return list;
+  }, [filteredInquiries, selectedSido, totalCount]);
+
+  const displayedRegions = showAllRegions ? regionStats : regionStats.slice(0, 10);
+  const maxRegionCount = Math.max(...regionStats.map(r => r.count), 1);
 
   return (
     <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div className="flex items-start gap-4">
           <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 shrink-0 mt-0.5">
             <BarChart3 className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">통계 분석</h1>
-            <p className="text-sm text-slate-500 mt-0.5">월별 견적 문의 접수 추이 및 일별 문의량을 분석합니다.</p>
+            <h1 className="text-xl font-bold text-slate-900">통계 분석 대시보드</h1>
+            <p className="text-sm text-slate-500 mt-0.5">고객 문의 데이터를 사업별, 서비스별, 월별, 지역별로 심층 분석합니다.</p>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* Monthly Chart */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 flex flex-col justify-between">
-          <h3 className="text-base font-bold text-slate-900">월별 견적 문의 접수 추이 (2026년 하반기)</h3>
-          
-          <div className="h-64 flex items-end gap-4 pt-8 pb-4 px-4 bg-slate-50 rounded-xl border border-slate-100 justify-between">
-            {(() => {
-              const chartData = [
-                { month: '5월', count: 210 },
-                { month: '6월', count: 245 },
-                { month: '7월', count: 280 },
-                { month: '8월', count: 310 },
-                { month: '9월', count: 352 },
-                { month: '10월(진행)', count: 290 },
-              ];
-              const maxCount = Math.max(...chartData.map(d => d.count));
-              return chartData.map((bar, i) => {
-                const percentage = Math.round((bar.count / maxCount) * 100);
-                return (
-                  <div key={i} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                    <span className="text-[10px] font-bold text-slate-700">{bar.count}건</span>
-                    <div 
-                      className="w-full max-w-[40px] bg-blue-600 rounded-t-lg transition-all hover:bg-blue-700 shadow-sm"
-                      style={{ height: `${percentage}%` }}
-                    />
-                    <span className="text-[10px] font-medium text-slate-500 mt-1 whitespace-nowrap">{bar.month}</span>
-                  </div>
-                );
-              });
-            })()}
+      {/* Filter Bar */}
+      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center gap-4 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-slate-700 flex items-center gap-1">
+            <Calendar className="w-3.5 h-3.5 text-blue-600" /> 연도:
+          </span>
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}
+            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          >
+            {availableYears.map(y => (
+              <option key={y} value={y}>{y}년</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-slate-700">월:</span>
+          <select
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          >
+            <option value="전체">전체 월</option>
+            {Array.from({ length: 12 }, (_, i) => `${i + 1}월`).map(m => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-slate-700 flex items-center gap-1">
+            <Building2 className="w-3.5 h-3.5 text-indigo-600" /> 사업 구분:
+          </span>
+          <select
+            value={businessType}
+            onChange={(e) => {
+              setBusinessType(e.target.value);
+              setServiceCategory('전체');
+            }}
+            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          >
+            <option value="전체">전체 사업</option>
+            <option value="residential">입주/이사/거주청소</option>
+            <option value="commercial">상가/사무실청소</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="font-bold text-slate-700 flex items-center gap-1">
+            <Filter className="w-3.5 h-3.5 text-emerald-600" /> 서비스 구분:
+          </span>
+          <select
+            value={serviceCategory}
+            onChange={(e) => setServiceCategory(e.target.value)}
+            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          >
+            <option value="전체">전체 서비스</option>
+            {(businessType === '전체' || businessType === 'residential') && (
+              <>
+                <option value="입주청소">입주청소</option>
+                <option value="이사청소">이사청소</option>
+                <option value="거주청소">거주청소</option>
+              </>
+            )}
+            {(businessType === '전체' || businessType === 'commercial') && (
+              <>
+                <option value="정기청소">정기청소</option>
+                <option value="일회성 대청소">일회성 대청소</option>
+              </>
+            )}
+          </select>
+        </div>
+      </div>
+
+      {/* 3 Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs font-medium text-slate-500">전체 문의 건수</div>
+            <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+              {totalCount} <span className="text-sm font-normal text-slate-500">건</span>
+            </div>
           </div>
-          <div className="h-12 flex items-center justify-center text-xs text-transparent">
-            {/* Spacer to match calendar height */}
-            placeholder
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+            <Layers className="w-5 h-5" />
           </div>
         </div>
 
-        {/* Daily Calendar */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4 flex flex-col justify-between">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-slate-900">
-                일별 문의량 달력 ({currentDate.getFullYear()}년 {currentDate.getMonth() + 1}월)
-              </h3>
-              <div className="flex gap-1">
-                <button onClick={() => setCurrentDate(new Date(currentDate.setMonth(currentDate.getMonth() - 1)))} className="p-1 hover:bg-slate-100 rounded"><ChevronLeft className="w-4 h-4"/></button>
-                <button onClick={() => setCurrentDate(new Date(currentDate.setMonth(currentDate.getMonth() + 1)))} className="p-1 hover:bg-slate-100 rounded"><ChevronRight className="w-4 h-4"/></button>
-              </div>
+            <div className="text-xs font-medium text-slate-500">입주/이사/거주청소 문의</div>
+            <div className="text-2xl font-bold text-blue-600 mt-1 tabular-nums">
+              {residentialCount} <span className="text-sm font-normal text-slate-500">건 ({resRatio}%)</span>
             </div>
-            
-            <div className="grid grid-cols-7 gap-2 text-center text-xs text-slate-400 mb-2">
-              {['일','월','화','수','목','금','토'].map(d => <div key={d}>{d}</div>)}
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs font-medium text-slate-500">상가/사무실청소 문의</div>
+            <div className="text-2xl font-bold text-purple-600 mt-1 tabular-nums">
+              {commercialCount} <span className="text-sm font-normal text-slate-500">건 ({comRatio}%)</span>
             </div>
-            
-            <div className="grid grid-cols-7 gap-2">
-              {Array.from({ length: firstDay }).map((_, i) => <div key={`empty-${i}`} />)}
-              {Array.from({ length: daysInMonth }).map((_, i) => {
-                const day = i + 1;
-                const count = getCountForDate(day);
-                return (
-                  <button
-                    key={day}
-                    onClick={() => handleDateClick(day)}
-                    className={`h-10 rounded-lg flex flex-col items-center justify-center border transition-all ${
-                      count > 0 ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-100'
-                    } hover:border-blue-300`}
-                  >
-                    <span className="text-[10px] font-medium text-slate-600">{day}</span>
-                    {count > 0 && <span className="text-[10px] font-bold text-blue-700">{count}건</span>}
-                  </button>
-                );
-              })}
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+            <Building2 className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
+      {/* Service Breakdown & Monthly Chart Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        {/* Service Breakdown */}
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+          <h3 className="text-base font-bold text-slate-900">청소 서비스별 문의 건수 및 비중</h3>
+          <div className="space-y-3 pt-2">
+            {[
+              { label: '입주청소', count: serviceCounts.moveIn, color: 'bg-blue-600' },
+              { label: '이사청소', count: serviceCounts.moveOut, color: 'bg-indigo-600' },
+              { label: '거주청소', count: serviceCounts.liveIn, color: 'bg-sky-500' },
+              { label: '정기청소', count: serviceCounts.regular, color: 'bg-purple-600' },
+              { label: '일회성 대청소', count: serviceCounts.oneTime, color: 'bg-fuchsia-500' },
+            ].map(srv => {
+              const ratio = totalCount > 0 ? Math.round((srv.count / totalCount) * 100) : 0;
+              return (
+                <div key={srv.label} className="space-y-1">
+                  <div className="flex justify-between text-xs font-medium">
+                    <span className="text-slate-700">{srv.label}</span>
+                    <span className="text-slate-900 font-bold">{srv.count}건 ({ratio}%)</span>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                    <div className={`${srv.color} h-full rounded-full transition-all duration-500`} style={{ width: `${ratio}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Monthly Chart */}
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold text-slate-900">{selectedYear}년 월별 문의 건수 추이</h3>
+            <div className="flex items-center gap-3 text-[11px] font-medium text-slate-500">
+              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block"/> 주거</span>
+              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-purple-600 inline-block"/> 상가</span>
             </div>
           </div>
 
-          <div className="h-12 flex items-center justify-center">
-            {selectedDateCount !== null ? (
-              <div className="w-full p-2 bg-blue-50 text-blue-800 text-xs font-semibold rounded-lg text-center">
-                선택하신 날짜의 문의량: {selectedDateCount}건
-              </div>
-            ) : (
-              <div className="text-xs text-slate-400 text-center">
-                달력의 날짜를 클릭하여 문의량을 확인하세요.
-              </div>
-            )}
+          <div className="h-64 flex items-end gap-2 pt-6 pb-2 px-2 bg-slate-50 rounded-xl border border-slate-100 justify-between">
+            {monthlyData.map((m) => {
+              const resHeight = Math.round((m.residentialTotal / maxMonthlyTotal) * 100);
+              const comHeight = Math.round((m.commercialTotal / maxMonthlyTotal) * 100);
+              return (
+                <div key={m.monthNum} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group relative">
+                  <span className="text-[10px] font-bold text-slate-700 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap bg-white px-1 shadow rounded border border-slate-200 absolute -top-7">
+                    {m.total}건
+                  </span>
+                  <div className="w-full max-w-[28px] flex flex-col justify-end h-full gap-0.5">
+                    {m.residentialTotal > 0 && (
+                      <div className="w-full bg-blue-600 rounded-t transition-all hover:bg-blue-700" style={{ height: `${resHeight}%` }} title={`주거: ${m.residentialTotal}건`} />
+                    )}
+                    {m.commercialTotal > 0 && (
+                      <div className="w-full bg-purple-600 rounded-t transition-all hover:bg-purple-700" style={{ height: `${comHeight}%` }} title={`상가: ${m.commercialTotal}건`} />
+                    )}
+                    {m.total === 0 && (
+                      <div className="w-full bg-slate-200 h-1 rounded" />
+                    )}
+                  </div>
+                  <span className="text-[10px] font-medium text-slate-500 mt-1 whitespace-nowrap">{m.monthName}</span>
+                </div>
+              );
+            })}
           </div>
+        </div>
+      </div>
+
+      {/* Monthly Detailed Statistics Table */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden space-y-4 p-6">
+        <h3 className="text-base font-bold text-slate-900">{selectedYear}년 월별 상세 통계 테이블</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                <th className="p-3">월</th>
+                <th className="p-3 text-center">입주청소</th>
+                <th className="p-3 text-center">이사청소</th>
+                <th className="p-3 text-center">거주청소</th>
+                <th className="p-3 text-center">정기청소</th>
+                <th className="p-3 text-center">일회성 대청소</th>
+                <th className="p-3 text-right">전체 합계</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+              {monthlyData.map(m => (
+                <tr key={m.monthNum} className="hover:bg-slate-50/60">
+                  <td className="p-3 font-bold text-slate-900">{m.monthName}</td>
+                  <td className="p-3 text-center tabular-nums">{m.moveIn}</td>
+                  <td className="p-3 text-center tabular-nums">{m.moveOut}</td>
+                  <td className="p-3 text-center tabular-nums">{m.liveIn}</td>
+                  <td className="p-3 text-center tabular-nums text-purple-700 font-semibold">{m.regular}</td>
+                  <td className="p-3 text-center tabular-nums text-fuchsia-700 font-semibold">{m.oneTime}</td>
+                  <td className="p-3 text-right tabular-nums font-bold text-blue-600">{m.total}건</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Region Analysis Section */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-blue-600" /> 지역별 문의 건수 및 순위 분석
+          </h3>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-bold text-slate-700">시·도 선택:</span>
+            <select
+              value={selectedSido}
+              onChange={(e) => setSelectedSido(e.target.value)}
+              className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            >
+              {availableSidoList.map(s => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto pt-2">
+          {regionStats.length === 0 ? (
+            <div className="py-12 text-center text-xs text-slate-400">
+              해당 조건에 일치하는 지역 데이터가 없습니다.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {displayedRegions.map((reg, idx) => {
+                const barWidth = Math.round((reg.count / maxRegionCount) * 100);
+                return (
+                  <div key={reg.name} className="p-3 bg-slate-50/60 rounded-xl border border-slate-100 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs font-medium">
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span className="font-bold text-slate-900">{reg.name}</span>
+                      </div>
+                      <span className="font-bold text-slate-800 tabular-nums">
+                        {reg.count}건 <span className="text-slate-400 font-normal">({reg.ratio}%)</span>
+                      </span>
+                    </div>
+                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                      <div className="bg-blue-600 h-full rounded-full transition-all duration-500" style={{ width: `${barWidth}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+
+              {regionStats.length > 10 && (
+                <div className="pt-3 text-center">
+                  <button
+                    onClick={() => setShowAllRegions(!showAllRegions)}
+                    className="px-4 py-2 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                  >
+                    {showAllRegions ? '상위 10개만 보기' : `전체 지역 보기 (${regionStats.length}개)`}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
