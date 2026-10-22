@@ -216,6 +216,9 @@ export async function fetchFirestoreInquiries(env: any) {
     const createdAt = extractCreatedAt(parsed, doc);
     const dateStr = parsed.dateStr || (createdAt ? formatKoreanDate(createdAt) : '2026. 10. 15. 오전 10:00');
 
+    const rawCategory = parsed.category || (parsed.source === 'commercial' ? 'commercial' : parsed.source === 'residential' ? 'residential' : null);
+    const category = rawCategory || (serviceType.includes('상가') || serviceType.includes('사무실') || serviceType.includes('정기청소') ? 'commercial' : 'residential');
+
     return {
       ...parsed,
       id,
@@ -224,7 +227,7 @@ export async function fetchFirestoreInquiries(env: any) {
       dateStr,
       tag: parsed.tag || '신규 문의',
       status: parsed.status || '대기 중',
-      serviceType: parsed.serviceType || '입주청소',
+      serviceType,
       customerName: parsed.customerName || parsed.name || '고객',
       phone: parsed.phone || parsed.phoneNumber || '010-0000-0000',
       address: normalizeAddress(parsed),
@@ -240,7 +243,7 @@ export async function fetchFirestoreInquiries(env: any) {
       memo: parsed.memo || '',
       customerMemo: parsed.customerMemo || parsed.customerNotes || parsed.specialRequests || parsed.message || parsed.content || '',
       agreePrivacy: parsed.agreePrivacy ?? parsed.privacyConsent ?? true,
-      category: parsed.category || 'residential',
+      category,
     };
   });
 }
