@@ -213,11 +213,12 @@ export async function fetchFirestoreInquiries(env: any) {
       parsed[key] = parseFirestoreValue(valObj);
     }
 
+    const serviceType = parsed.serviceType || (parsed.cleaningType === 'regular' ? '정기청소' : parsed.cleaningType === 'one-time' ? '일회성 대청소' : '입주청소');
     const createdAt = extractCreatedAt(parsed, doc);
     const dateStr = parsed.dateStr || (createdAt ? formatKoreanDate(createdAt) : '2026. 10. 15. 오전 10:00');
 
     const rawCategory = parsed.category || (parsed.source === 'commercial' ? 'commercial' : parsed.source === 'residential' ? 'residential' : null);
-    const category = rawCategory || (serviceType.includes('상가') || serviceType.includes('사무실') || serviceType.includes('정기청소') ? 'commercial' : 'residential');
+    const category = rawCategory || (parsed.source === 'commercial' || serviceType.includes('상가') || serviceType.includes('사무실') || serviceType.includes('정기청소') ? 'commercial' : 'residential');
 
     return {
       ...parsed,
