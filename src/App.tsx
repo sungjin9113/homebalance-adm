@@ -34,36 +34,17 @@ export default function App() {
   }, []);
 
   const fetchInquiries = useCallback(async () => {
-    const fetchStart = performance.now();
-    try {
-      const response = await fetch('/api/inquiries', { 
-        credentials: 'include',
-        headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' }
-      });
-      if (response.status === 401) {
-        setIsLoggedIn(false);
-        return;
-      }
-      const text = await response.text();
-      const data = text ? JSON.parse(text) : [];
-      const fetchEnd = performance.now();
-
-      if (Array.isArray(data)) {
-        console.log(`[Edge 실시간 진단] 데이터 수신 완료 - 소요시간: ${(fetchEnd - fetchStart).toFixed(2)}ms, 건수: ${data.length}`);
-        setInquiries(data);
-      }
-      setIsLoading(false);
-    } catch (e) {
-      console.error('[Edge 실시간 진단] 데이터 수신 오류:', e);
-      setIsLoading(false);
-    }
+    // [임시 중단] Firestore 읽기 한도 초과 방지를 위해 데이터베이스 조회를 일시 중단합니다.
+    setInquiries([]);
+    setIsLoading(false);
   }, []);
 
   useEffect(() => {
     if (isLoggedIn === true) {
       fetchInquiries();
-      const interval = setInterval(fetchInquiries, 1000); // 1초마다 초고속 동기화
-      return () => clearInterval(interval);
+      // [임시 중단] Firestore 읽기 한도 초과 방지를 위해 자동 폴링(setInterval)을 일시 중지합니다.
+      // const interval = setInterval(fetchInquiries, 1000); 
+      // return () => clearInterval(interval);
     } else if (isLoggedIn === false) {
       setIsLoading(false);
     }

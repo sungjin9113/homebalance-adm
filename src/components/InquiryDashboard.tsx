@@ -139,12 +139,12 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
       {/* Subheader & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
         <div className="flex items-start gap-4">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600 shrink-0 mt-0.5">
-            <Layers className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 shrink-0 mt-0.5">
+            <AlertCircle className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900">{type === 'residential' ? '입주/이사/거주 문의 관리' : '상가/사무실 문의 관리'}</h1>
-            <p className="text-sm text-slate-500 mt-0.5">접수된 견적 문의 목록을 관리하고 실시간 진행 현황을 상담 조율 처리합니다.</p>
+            <p className="text-sm text-amber-600 font-medium mt-0.5">현재 데이터베이스 점검 중입니다. (Firestore 읽기 한도 초과 방지 임시 중단)</p>
           </div>
         </div>
 
