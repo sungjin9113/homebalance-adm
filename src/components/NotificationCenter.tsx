@@ -193,6 +193,8 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ inquirie
     const testInquiry: Inquiry = {
       id: `test-${Date.now()}`,
       code: `HB-${Date.now()}`,
+      dateStr: '2026. 10. 27. 오전 10:00',
+      tag: '신규 문의',
       customerName: '홍길동',
       phone: '010-1234-5678',
       serviceType: '입주청소',
@@ -200,13 +202,17 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ inquirie
       detailedAddress: '101동 1004호',
       spaceSize: '32평',
       balconyCount: '베란다 3개',
+      roomInfo: '베란다 3개',
+      housingStructure: '아파트',
       desiredDate: '2026-10-25 오전 10:00',
       additionalCare: '줄눈시공, 탄성코트',
       customerMemo: '테스트 알림입니다.',
       status: '대기 중',
       assignedManager: '상담사',
+      memo: '',
       createdAt: new Date().toISOString(),
       agreePrivacy: true,
+      category: 'residential',
     };
 
     triggerNewInquiryNotification(testInquiry, true);

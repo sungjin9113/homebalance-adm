@@ -164,7 +164,7 @@ export default function App() {
                 {currentTab === 'commercial' && (
                   <InquiryDashboard type="commercial" inquiries={inquiries} onUpdateInquiry={handleUpdateInquiry} />
                 )}
-                {currentTab === 'analytics' && <AnalyticsDashboard />}
+                {currentTab === 'analytics' && <AnalyticsDashboard inquiries={inquiries} />}
               </>
             )}
           </div>
