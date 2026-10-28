@@ -1,5 +1,5 @@
 import { jwtVerify } from 'jose';
-import { fetchFirestoreInquiries, updateFirestoreInquiry } from './firestoreRest';
+import { fetchFirestoreInquiries, fetchFirestoreInquiryById, updateFirestoreInquiry } from './firestoreRest';
 
 export const onRequest: PagesFunction = async (context) => {
   const method = context.request.method;
@@ -26,6 +26,16 @@ export const onRequest: PagesFunction = async (context) => {
 
   if (method === 'GET') {
     try {
+      const urlObj = new URL(context.request.url);
+      const idParam = urlObj.searchParams.get('id');
+      if (idParam) {
+        const inquiry = await fetchFirestoreInquiryById(env, idParam);
+        return new Response(JSON.stringify(inquiry), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      }
+
       const inquiries = await fetchFirestoreInquiries(env);
       return new Response(JSON.stringify(inquiries), {
         status: 200,

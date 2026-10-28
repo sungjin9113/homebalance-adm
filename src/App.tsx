@@ -16,6 +16,7 @@ export default function App() {
 
   const isFetchingRef = useRef<boolean>(false);
   const hasFetchedOnceRef = useRef<boolean>(false);
+  const wsRef = useRef<WebSocket | null>(null);
 
   // Verify session on mount / page refresh
   useEffect(() => {
@@ -56,7 +57,6 @@ export default function App() {
       if (Array.isArray(data)) {
         setInquiries(prev => {
           if (!isBackground) return data;
-          // During background polling, avoid overwriting the inquiry currently being edited/expanded
           return data.map(newItem => {
             if (newItem.id === activeEditingId) {
               const existing = prev.find(p => p.id === newItem.id);
@@ -77,39 +77,100 @@ export default function App() {
     }
   }, [activeEditingId]);
 
-  // Single useEffect for fetching data once logged in and setting up 2-minute polling
+  // WebSocket real-time connection setup with auto-reconnect & resync
   useEffect(() => {
-    if (isLoggedIn === true) {
-      if (!hasFetchedOnceRef.current) {
-        hasFetchedOnceRef.current = true;
-        fetchInquiries(false);
+    if (isLoggedIn !== true) return;
+
+    if (!hasFetchedOnceRef.current) {
+      hasFetchedOnceRef.current = true;
+      fetchInquiries(false);
+    }
+
+    let reconnectAttempts = 0;
+    let reconnectTimer: any = null;
+    let isCancelled = false;
+
+    const connectWebSocket = async () => {
+      const baseUrl = (import.meta as any).env?.VITE_REALTIME_WS_URL;
+      if (!baseUrl) {
+        console.log('[Realtime] VITE_REALTIME_WS_URL not configured. Real-time push disabled.');
+        return;
       }
 
-      // 2 minute polling interval (120000ms), paused when tab is inactive
-      const interval = setInterval(() => {
-        if (!document.hidden) {
-          fetchInquiries(true);
+      try {
+        const ticketRes = await fetch('/api/ws-ticket', { credentials: 'include' });
+        if (ticketRes.status === 401) {
+          console.warn('[Realtime] Unauthorized to get WS ticket. Stopping reconnects.');
+          return;
         }
-      }, 120000);
-
-      const handleVisibility = () => {
-        if (!document.hidden) {
-          fetchInquiries(true);
+        if (!ticketRes.ok) {
+          throw new Error('Failed to fetch WS ticket');
         }
-      };
-      document.addEventListener('visibilitychange', handleVisibility);
+        const ticketData = await ticketRes.json();
+        const ticket = ticketData.ticket;
+        if (!ticket || isCancelled) return;
 
-      return () => {
-        clearInterval(interval);
-        document.removeEventListener('visibilitychange', handleVisibility);
-      };
-    } else if (isLoggedIn === false) {
-      setIsLoading(false);
-    }
+        const separator = baseUrl.includes('?') ? '&' : '?';
+        const wsUrl = `${baseUrl}${separator}ticket=${encodeURIComponent(ticket)}`;
+
+        const ws = new WebSocket(wsUrl);
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          console.log('[Realtime] WebSocket connected successfully');
+          reconnectAttempts = 0;
+          fetchInquiries(true);
+        };
+
+        ws.onmessage = async (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            if (data.type === 'NEW_INQUIRY' && data.id) {
+              const res = await fetch(`/api/inquiries?id=${data.id}`, { credentials: 'include' });
+              if (res.ok) {
+                const newInq = await res.json();
+                setInquiries(prev => {
+                  if (prev.some(item => item.id === newInq.id)) return prev;
+                  return [newInq, ...prev];
+                });
+              }
+            }
+          } catch (err) {
+            console.error('[Realtime] Failed to process message:', err);
+          }
+        };
+
+        ws.onclose = () => {
+          if (isCancelled) return;
+          reconnectAttempts++;
+          const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
+          console.log(`[Realtime] WebSocket disconnected. Reconnecting in ${delay / 1000}s (attempt ${reconnectAttempts})...`);
+          reconnectTimer = setTimeout(connectWebSocket, delay);
+        };
+
+        ws.onerror = (err) => {
+          console.error('[Realtime] WebSocket error:', err);
+          ws.close();
+        };
+      } catch (e) {
+        if (isCancelled) return;
+        reconnectAttempts++;
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
+        reconnectTimer = setTimeout(connectWebSocket, delay);
+      }
+    };
+
+    connectWebSocket();
+
+    return () => {
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (wsRef.current) {
+        wsRef.current.close();
+      }
+    };
   }, [isLoggedIn, fetchInquiries]);
 
   const handleLoginSuccess = () => {
-    // Only set isLoggedIn; useEffect handles the single fetch to prevent duplicate requests
     setIsLoggedIn(true);
   };
 
