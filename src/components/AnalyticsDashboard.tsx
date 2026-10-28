@@ -42,45 +42,53 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
   };
 
   // Filter inquiries based on year, month, businessType, serviceCategory
-  const filteredInquiries = useMemo(() => {
-    return inquiries.filter(item => {
-      if (!item.createdAt) return false;
-      const d = new Date(item.createdAt);
-      if (isNaN(d.getTime())) return false;
+  const { filteredInquiries, unverifiedDateInquiries } = useMemo(() => {
+    const filtered: Inquiry[] = [];
+    const unverified: Inquiry[] = [];
+
+    inquiries.forEach(item => {
+      const d = item.createdAt ? new Date(item.createdAt) : null;
+      
+      if (!d || isNaN(d.getTime())) {
+        unverified.push(item);
+        return;
+      }
 
       // Year filter (Korea timezone year)
       const itemYear = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(d);
-      if (itemYear !== selectedYear) return false;
+      if (itemYear !== selectedYear) return;
 
       // Month filter
       if (selectedMonth !== '전체') {
         const itemMonth = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(d);
-        if (itemMonth !== selectedMonth.replace('월', '')) return false;
+        if (itemMonth !== selectedMonth.replace('월', '')) return;
       }
 
       // Business Type filter
       const bType = getBusinessType(item);
-      if (businessType === 'residential' && bType !== 'residential') return false;
-      if (businessType === 'commercial' && bType !== 'commercial') return false;
+      if (businessType === 'residential' && bType !== 'residential') return;
+      if (businessType === 'commercial' && bType !== 'commercial') return;
 
       // Service Category filter
       if (serviceCategory !== '전체') {
         const st = item.serviceType || '';
-        if (serviceCategory === '입주청소' && !st.includes('입주청소')) return false;
-        if (serviceCategory === '이사청소' && !st.includes('이사청소')) return false;
-        if (serviceCategory === '거주청소' && !st.includes('거주청소')) return false;
-        if (serviceCategory === '정기청소' && !st.includes('정기청소')) return false;
-        if (serviceCategory === '일회성 대청소' && !st.includes('일회성 대청소')) return false;
+        if (serviceCategory === '입주청소' && !st.includes('입주청소')) return;
+        if (serviceCategory === '이사청소' && !st.includes('이사청소')) return;
+        if (serviceCategory === '거주청소' && !st.includes('거주청소')) return;
+        if (serviceCategory === '정기청소' && !st.includes('정기청소')) return;
+        if (serviceCategory === '일회성 대청소' && !st.includes('일회성 대청소')) return;
       }
 
-      return true;
+      filtered.push(item);
     });
+    
+    return { filteredInquiries: filtered, unverifiedDateInquiries: unverified };
   }, [inquiries, selectedYear, selectedMonth, businessType, serviceCategory]);
 
   // Summary counts
-  const totalCount = filteredInquiries.length;
-  const residentialCount = filteredInquiries.filter(i => getBusinessType(i) === 'residential').length;
-  const commercialCount = filteredInquiries.filter(i => getBusinessType(i) === 'commercial').length;
+  const totalCount = filteredInquiries.length + unverifiedDateInquiries.length;
+  const residentialCount = filteredInquiries.filter(i => getBusinessType(i) === 'residential').length + unverifiedDateInquiries.filter(i => getBusinessType(i) === 'residential').length;
+  const commercialCount = filteredInquiries.filter(i => getBusinessType(i) === 'commercial').length + unverifiedDateInquiries.filter(i => getBusinessType(i) === 'commercial').length;
 
   const resRatio = totalCount > 0 ? Math.round((residentialCount / totalCount) * 100) : 0;
   const comRatio = totalCount > 0 ? Math.round((commercialCount / totalCount) * 100) : 0;
@@ -290,6 +298,11 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
             <div className="text-xs font-medium text-slate-500">전체 문의 건수</div>
             <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
               {totalCount} <span className="text-sm font-normal text-slate-500">건</span>
+              {unverifiedDateInquiries.length > 0 && (
+                <span className="text-[10px] text-amber-600 block">
+                  (날짜 미확인: {unverifiedDateInquiries.length}건)
+                </span>
+              )}
             </div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">

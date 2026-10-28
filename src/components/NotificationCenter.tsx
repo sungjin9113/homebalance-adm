@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Bell, Volume2, VolumeX, CheckCircle, ExternalLink, ShieldCheck, AlertCircle, Play, Activity } from 'lucide-react';
+import { Bell, Volume2, VolumeX, CheckCircle, ExternalLink, ShieldCheck, AlertCircle, Activity } from 'lucide-react';
 import { Inquiry } from '../data/mockInquiries';
 
 interface NotificationCenterProps {
@@ -272,26 +272,6 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({ inquirie
 
   return (
     <div className="relative flex items-center gap-2.5">
-      {/* Realtime Diagnostic Modal Button */}
-      <button
-        onClick={() => setIsDiagnosticOpen(true)}
-        className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 shadow-sm"
-        title="실시간 수신 진단 패널 열기"
-      >
-        <Activity className="w-3.5 h-3.5 text-blue-600" />
-        <span className="hidden sm:inline">실시간 진단</span>
-        <span className="px-1.5 py-0.2 bg-blue-600 text-white rounded-full text-[10px]">{diagnosticLogs.length}</span>
-      </button>
-
-      {/* Test Notification Button */}
-      <button
-        onClick={handleTestNotification}
-        className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 shadow-sm"
-        title="테스트 알림 발생"
-      >
-        <Play className="w-3.5 h-3.5 fill-blue-600" />
-        <span>알림 테스트</span>
-      </button>
 
       {/* Browser Notification Permission Banner / Button if not granted */}
       {notificationPermission !== 'granted' && !permissionBannerDismissed && (

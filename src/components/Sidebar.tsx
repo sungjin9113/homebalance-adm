@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageSquareText, Users, Star, BarChart3, Settings, ShieldCheck, Building2 } from 'lucide-react';
+import { Home, Users, Star, BarChart3, Settings, ShieldCheck, Building2 } from 'lucide-react';
 
 export type DashboardTab = 'inquiries' | 'commercial' | 'analytics';
 
@@ -17,7 +17,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange, count
     {
       id: 'inquiries' as DashboardTab,
       label: '입주/이사/거주',
-      icon: MessageSquareText,
+      icon: Home,
       count: counts.inquiries,
       badgeColor: 'bg-blue-100 text-blue-700',
     },
