@@ -206,7 +206,7 @@ function parseInquiryDoc(doc: any) {
   const serviceType = rawServiceType === 'regular' ? '정기청소' : rawServiceType === 'one_time' ? '일회성 대청소' : (rawServiceType || '입주청소');
 
   const rawSpaceType = parsed.spaceType || '';
-  const spaceType = rawSpaceType === 'office' ? '사무실' : rawSpaceType === 'store' ? '상가' : rawSpaceType === 'hospital' ? '병원' : rawSpaceType === 'academy' ? '학원' : (rawSpaceType || '사무실/상가');
+  const spaceType = rawSpaceType === 'office' ? '사무실' : rawSpaceType === 'store' ? '상가' : rawSpaceType === 'hospital' ? '병원' : rawSpaceType === 'academy' ? '학원' : rawSpaceType === 'etc' ? '기타' : (rawSpaceType || '사무실/상가');
 
   const rawStatus = parsed.status || '';
   const status = rawStatus === 'new' ? '대기 중' : rawStatus === 'consulting' ? '상담 중' : rawStatus === 'completed' ? '상담 완료' : (rawStatus || '대기 중');
