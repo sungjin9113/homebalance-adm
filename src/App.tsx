@@ -134,6 +134,22 @@ export default function App() {
                   return [newInq, ...prev];
                 });
               }
+            } else if (data.type === 'INQUIRY_UPDATED' && data.id) {
+              const res = await fetch(`/api/inquiries?id=${data.id}`, { credentials: 'include' });
+              if (res.ok) {
+                const updatedInq = await res.json();
+                setInquiries(prev => prev.map(item => {
+                  if (item.id === updatedInq.id) {
+                    const isEditing = item.id === activeEditingId;
+                    return {
+                      ...item,
+                      ...updatedInq,
+                      memo: isEditing ? item.memo : updatedInq.memo,
+                    };
+                  }
+                  return item;
+                }));
+              }
             }
           } catch (err) {
             console.error('[Realtime] Failed to process message:', err);

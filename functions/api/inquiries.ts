@@ -59,7 +59,39 @@ export const onRequest: PagesFunction = async (context) => {
       if (!id) {
         return new Response(JSON.stringify({ error: 'Missing ID' }), { status: 400 });
       }
+
+      // 1. Update Firestore successfully first
       await updateFirestoreInquiry(env, id, { status, assignedManager, memo });
+
+      // 2. Publish INQUIRY_UPDATED event to homebalance-realtime Worker (with 3s timeout)
+      const publishUrl = (env as any).REALTIME_PUBLISH_URL || process.env.REALTIME_PUBLISH_URL || 'https://homebalance-realtime.workers.dev/publish';
+      const publishSecret = (env as any).PUBLISH_SECRET || process.env.PUBLISH_SECRET;
+
+      if (publishUrl && publishSecret) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 3000);
+
+          const pubRes = await fetch(publishUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${publishSecret}`,
+            },
+            body: JSON.stringify({ type: 'INQUIRY_UPDATED', id }),
+            signal: controller.signal,
+          });
+
+          clearTimeout(timeoutId);
+
+          if (!pubRes.ok) {
+            console.error('[Realtime Publish] Failed with status:', pubRes.status);
+          }
+        } catch (pubErr: any) {
+          console.error('[Realtime Publish] Error or timeout:', pubErr.message || pubErr);
+        }
+      }
+
       return new Response(JSON.stringify({ success: true }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' }
