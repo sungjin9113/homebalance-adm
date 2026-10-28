@@ -194,7 +194,7 @@ export async function fetchFirestoreInquiries(env: any) {
   const accessToken = await getAccessToken(env);
   const projectId = env.FIREBASE_PROJECT_ID;
 
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/inquiries`;
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/inquiries?pageSize=100`;
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });

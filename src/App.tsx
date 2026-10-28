@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { Sidebar, DashboardTab } from './components/Sidebar';
 import { InquiryDashboard } from './components/InquiryDashboard';
@@ -11,6 +11,11 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<DashboardTab>('inquiries');
   const [inquiries, setInquiries] = useState<Inquiry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [activeEditingId, setActiveEditingId] = useState<string | null>(null);
+
+  const isFetchingRef = useRef<boolean>(false);
+  const hasFetchedOnceRef = useRef<boolean>(false);
 
   // Verify session on mount / page refresh
   useEffect(() => {
@@ -33,36 +38,85 @@ export default function App() {
     return () => { isMounted = false; };
   }, []);
 
-  const fetchInquiries = useCallback(async () => {
-    // [임시 중단] Firestore 읽기 한도 초과 방지를 위해 데이터베이스 조회를 일시 중단합니다.
-    setInquiries([]);
-    setIsLoading(false);
-  }, []);
+  const fetchInquiries = useCallback(async (isBackground = false) => {
+    if (isFetchingRef.current) return;
+    if (isBackground && document.hidden) return;
 
+    isFetchingRef.current = true;
+    if (!isBackground) setIsLoading(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch('/api/inquiries', { credentials: 'include' });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `서버 오류 (${res.status})`);
+      }
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        setInquiries(prev => {
+          if (!isBackground) return data;
+          // During background polling, avoid overwriting the inquiry currently being edited/expanded
+          return data.map(newItem => {
+            if (newItem.id === activeEditingId) {
+              const existing = prev.find(p => p.id === newItem.id);
+              return existing || newItem;
+            }
+            return newItem;
+          });
+        });
+      } else {
+        throw new Error('데이터 형식이 올바르지 않습니다.');
+      }
+    } catch (e: any) {
+      console.error('Failed to fetch inquiries:', e);
+      setErrorMsg(e.message || '데이터를 불러오는 중 오류가 발생했습니다.');
+    } finally {
+      isFetchingRef.current = false;
+      if (!isBackground) setIsLoading(false);
+    }
+  }, [activeEditingId]);
+
+  // Single useEffect for fetching data once logged in and setting up 2-minute polling
   useEffect(() => {
     if (isLoggedIn === true) {
-      fetchInquiries();
-      // [임시 중단] Firestore 읽기 한도 초과 방지를 위해 자동 폴링(setInterval)을 일시 중지합니다.
-      // const interval = setInterval(fetchInquiries, 1000); 
-      // return () => clearInterval(interval);
+      if (!hasFetchedOnceRef.current) {
+        hasFetchedOnceRef.current = true;
+        fetchInquiries(false);
+      }
+
+      // 2 minute polling interval (120000ms), paused when tab is inactive
+      const interval = setInterval(() => {
+        if (!document.hidden) {
+          fetchInquiries(true);
+        }
+      }, 120000);
+
+      const handleVisibility = () => {
+        if (!document.hidden) {
+          fetchInquiries(true);
+        }
+      };
+      document.addEventListener('visibilitychange', handleVisibility);
+
+      return () => {
+        clearInterval(interval);
+        document.removeEventListener('visibilitychange', handleVisibility);
+      };
     } else if (isLoggedIn === false) {
       setIsLoading(false);
     }
   }, [isLoggedIn, fetchInquiries]);
 
   const handleLoginSuccess = () => {
+    // Only set isLoggedIn; useEffect handles the single fetch to prevent duplicate requests
     setIsLoggedIn(true);
-    setIsLoading(true);
-    fetchInquiries();
   };
 
   const handleUpdateInquiry = async (updated: Inquiry) => {
-    const startTime = performance.now();
-    const timeStr = new Date().toLocaleTimeString('ko-KR', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
-    
-    console.log(`[상담 동기화 진단] 상태/담당자 변경 요청 - 문서 ID: ${updated.id}, 상태: ${updated.status}, 담당자: ${updated.assignedManager}, 요청시각: ${timeStr}`);
-
+    const previousInquiries = [...inquiries];
     setInquiries(inquiries.map(item => item.id === updated.id ? updated : item));
+
     try {
       const res = await fetch('/api/inquiries', {
         method: 'PATCH',
@@ -76,14 +130,14 @@ export default function App() {
         }),
       });
 
-      if (res.ok) {
-        const endTime = performance.now();
-        console.log(`[상담 동기화 진단] Firestore 저장 완료 - 문서 ID: ${updated.id}, 소요시간: ${(endTime - startTime).toFixed(2)}ms`);
-      } else {
-        console.error(`[상담 동기화 진단] Firestore 저장 실패 - 문서 ID: ${updated.id}`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || '저장 실패');
       }
-    } catch (e) {
-      console.error('[상담 동기화 진단] 저장 중 오류 발생:', e);
+    } catch (e: any) {
+      console.error('Update failed:', e);
+      alert(`변경 사항 저장 중 오류가 발생했습니다: ${e.message || '다시 시도해주세요.'}`);
+      setInquiries(previousInquiries);
     }
   };
 
@@ -102,6 +156,7 @@ export default function App() {
         console.error('Logout error:', e);
       }
       setIsLoggedIn(false);
+      hasFetchedOnceRef.current = false;
       alert('로그아웃되었습니다.');
     }
   };
@@ -135,7 +190,6 @@ export default function App() {
 
   const handleSelectInquiry = (inqId: string) => {
     setCurrentTab('inquiries');
-    // We can also trigger expansion if needed or just switch tab
   };
 
   return (
@@ -150,6 +204,17 @@ export default function App() {
         <Sidebar currentTab={currentTab} onTabChange={setCurrentTab} counts={counts} />
         <main className="flex-1 overflow-y-auto p-6 lg:p-8">
           <div className="max-w-7xl mx-auto space-y-4">
+            {errorMsg && (
+              <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center justify-between shadow-sm">
+                <span>⚠️ 데이터 조회 오류: {errorMsg}</span>
+                <button
+                  onClick={() => fetchInquiries(false)}
+                  className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded font-semibold transition-colors"
+                >
+                  재시도
+                </button>
+              </div>
+            )}
             {isLoading && (
               <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-700 flex items-center gap-2">
                 <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
@@ -159,10 +224,20 @@ export default function App() {
             {!isLoading && (
               <>
                 {currentTab === 'inquiries' && (
-                  <InquiryDashboard type="residential" inquiries={inquiries} onUpdateInquiry={handleUpdateInquiry} />
+                  <InquiryDashboard 
+                    type="residential" 
+                    inquiries={inquiries} 
+                    onUpdateInquiry={handleUpdateInquiry} 
+                    onEditingIdChange={setActiveEditingId}
+                  />
                 )}
                 {currentTab === 'commercial' && (
-                  <InquiryDashboard type="commercial" inquiries={inquiries} onUpdateInquiry={handleUpdateInquiry} />
+                  <InquiryDashboard 
+                    type="commercial" 
+                    inquiries={inquiries} 
+                    onUpdateInquiry={handleUpdateInquiry} 
+                    onEditingIdChange={setActiveEditingId}
+                  />
                 )}
                 {currentTab === 'analytics' && <AnalyticsDashboard inquiries={inquiries} />}
               </>

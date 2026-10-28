@@ -17,13 +17,19 @@ interface InquiryDashboardProps {
   inquiries: Inquiry[];
   onUpdateInquiry: (updated: Inquiry) => void;
   type: 'residential' | 'commercial';
+  onEditingIdChange?: (id: string | null) => void;
 }
 
-export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, onUpdateInquiry, type }) => {
+export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, onUpdateInquiry, type, onEditingIdChange }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('전체');
   const [serviceFilter, setServiceFilter] = useState('전체');
   const [expandedId, setExpandedId] = useState<string | null>('inq-preview-1');
+
+  useEffect(() => {
+    onEditingIdChange?.(expandedId);
+  }, [expandedId, onEditingIdChange]);
+
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
