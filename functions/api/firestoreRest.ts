@@ -246,22 +246,61 @@ function parseInquiryDoc(doc: any) {
   };
 }
 
+let cachedInquiries: any[] | null = null;
+let cacheTimestamp = 0;
+const CACHE_TTL_MS = 30 * 1000; // 30 seconds server-side cache to protect Firestore read limits
+
+export function invalidateInquiriesCache() {
+  cachedInquiries = null;
+  cacheTimestamp = 0;
+}
+
 export async function fetchFirestoreInquiries(env: any) {
+  const now = Date.now();
+  if (cachedInquiries && (now - cacheTimestamp < CACHE_TTL_MS)) {
+    return cachedInquiries;
+  }
+
   const accessToken = await getAccessToken(env);
   const projectId = env.FIREBASE_PROJECT_ID;
 
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/inquiries?pageSize=100`;
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+  let allDocuments: any[] = [];
+  let pageToken: string | null = null;
+  let pageCount = 0;
+  const maxPages = 50; // Up to 5000 inquiries to ensure all past inquiries are fully retrieved without truncation
+
+  do {
+    let url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/inquiries?pageSize=100`;
+    if (pageToken) {
+      url += `&pageToken=${encodeURIComponent(pageToken)}`;
+    }
+
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    const data: any = await response.json();
+    if (!response.ok) {
+      throw new Error(`Firestore GET error: ${JSON.stringify(data)}`);
+    }
+
+    const documents = data.documents || [];
+    allDocuments.push(...documents);
+    pageToken = data.nextPageToken || null;
+    pageCount++;
+  } while (pageToken && pageCount < maxPages);
+
+  // Deduplicate by document name / ID
+  const uniqueDocsMap = new Map();
+  allDocuments.forEach(doc => {
+    if (doc && doc.name) {
+      uniqueDocsMap.set(doc.name, doc);
+    }
   });
 
-  const data: any = await response.json();
-  if (!response.ok) {
-    throw new Error(`Firestore GET error: ${JSON.stringify(data)}`);
-  }
-
-  const documents = data.documents || [];
-  return documents.map(parseInquiryDoc);
+  cachedInquiries = Array.from(uniqueDocsMap.values()).map(parseInquiryDoc);
+  cacheTimestamp = Date.now();
+  return cachedInquiries;
 }
 
 export async function fetchFirestoreInquiryById(env: any, id: string) {
@@ -305,6 +344,9 @@ export async function updateFirestoreInquiry(env: any, id: string, updateData: {
   if (!response.ok) {
     throw new Error(`Firestore PATCH error: ${JSON.stringify(data)}`);
   }
+
+  // Invalidate cache so subsequent fetches get fresh data
+  invalidateInquiriesCache();
 
   return true;
 }

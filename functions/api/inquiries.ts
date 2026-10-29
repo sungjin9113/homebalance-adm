@@ -32,7 +32,7 @@ export const onRequest: PagesFunction = async (context) => {
         const inquiry = await fetchFirestoreInquiryById(env, idParam);
         return new Response(JSON.stringify(inquiry), {
           status: 200,
-          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' }
         });
       }
 
@@ -41,7 +41,7 @@ export const onRequest: PagesFunction = async (context) => {
         status: 200,
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 'no-store'
+          'Cache-Control': 'private, no-store'
         }
       });
     } catch (err: any) {
