@@ -39,13 +39,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange, count
 
   return (
     <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 min-h-[calc(100vh-61px)]">
-      <div className="p-4 border-b border-slate-800">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-          <ShieldCheck className="w-4 h-4 text-blue-400" />
-          <span>통합 관리 시스템</span>
-        </div>
-        <div className="text-sm font-medium text-white mt-1">Onda Clean Admin v2.4</div>
-      </div>
+      {/* Removed header content as requested */}
 
       <nav className="flex-1 p-3 space-y-1">
         {menuItems.map((item) => {
@@ -79,12 +73,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange, count
         })}
       </nav>
 
-      {/* Footer Info */}
-      <div className="p-4 border-t border-slate-800 text-xs text-slate-400">
-        <div className="font-medium text-slate-300">관리자 접속 계정</div>
-        <div className="text-slate-400 truncate mt-0.5">ondaclean91@gmail.com</div>
-        <div className="mt-2 text-[10px] text-slate-400">© 2026 OndaClean Inc.</div>
-      </div>
+      {/* Footer info removed */}
+      <div className="p-4 border-t border-slate-800"></div>
     </aside>
   );
 };

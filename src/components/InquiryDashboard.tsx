@@ -123,7 +123,60 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
   );
 
   const handleExcelDownload = () => {
-    alert('견적 문의 목록이 엑셀(.xlsx) 파일로 성공적으로 다운로드되었습니다.');
+    if (filteredInquiries.length === 0) {
+      alert('다운로드할 문의 데이터가 없습니다.');
+      return;
+    }
+
+    let headers: string[] = [];
+    let rows: string[][] = [];
+
+    if (type === 'residential') {
+      headers = ['문의코드', '접수일시', '고객명', '연락처', '희망날짜', '지역', '공급평수', '베란다', '서비스종류', '진행상태', '담당자', '메모'];
+      rows = filteredInquiries.map(i => [
+        i.code || '',
+        i.dateStr || '',
+        i.customerName || '',
+        i.phone || '',
+        i.desiredDate || '',
+        i.address || '',
+        i.spaceSize || '',
+        i.balconyCount || '',
+        i.serviceType || '',
+        i.status || '',
+        i.assignedManager || '',
+        i.memo || '',
+      ]);
+    } else {
+      headers = ['문의코드', '접수일시', '고객사명', '연락처', '지역', '서비스종류', '공간형태', '청소횟수', '진행상태', '담당자', '메모'];
+      rows = filteredInquiries.map(i => [
+        i.code || '',
+        i.dateStr || '',
+        i.customerName || '',
+        i.phone || '',
+        i.address || '',
+        i.serviceType || '',
+        (i as any).spaceType || (i as any).housingStructure || '',
+        (i as any).cleaningFrequency || '',
+        i.status || '',
+        i.assignedManager || '',
+        i.memo || '',
+      ]);
+    }
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    ].join('\r\n');
+
+    const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `홈밸런스_${type === 'residential' ? '입주이사거주' : '상가사무실'}_문의목록_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   const handleSaveMemo = (inq: Inquiry) => {
