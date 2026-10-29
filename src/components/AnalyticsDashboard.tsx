@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { BarChart3, TrendingUp, Layers, Building2, Calendar, MapPin, Filter, FileSpreadsheet } from 'lucide-react';
+import { BarChart3, TrendingUp, Layers, Building2, Calendar, MapPin, Filter } from 'lucide-react';
 import { Inquiry } from '../data/mockInquiries';
-import { formatAddressWithDistrict } from '../utils/dateUtils';
 
 interface AnalyticsDashboardProps {
   inquiries: Inquiry[];
@@ -9,12 +8,14 @@ interface AnalyticsDashboardProps {
 
 export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquiries }) => {
   const currentYear = new Date().getFullYear();
+  const currentMonthNum = new Date().getMonth() + 1;
   const [selectedYear, setSelectedYear] = useState<string>(String(currentYear));
-  const [selectedMonth, setSelectedMonth] = useState<string>('전체');
+  const [selectedMonth, setSelectedMonth] = useState<string>(`${currentMonthNum}월`);
   const [businessType, setBusinessType] = useState<string>('전체');
   const [serviceCategory, setServiceCategory] = useState<string>('전체');
-  const [selectedSido, setSelectedSido] = useState<string>('전체');
+  const [selectedSido, setSelectedSido] = useState<string>('전국');
   const [showAllRegions, setShowAllRegions] = useState<boolean>(false);
+  const [showAllDays, setShowAllDays] = useState<boolean>(false);
 
   // Available years from inquiries or default current/past years
   const availableYears = useMemo(() => {
@@ -24,7 +25,8 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
     yearsSet.add('2027');
     inquiries.forEach(i => {
       if (i.createdAt) {
-        const y = new Date(i.createdAt).getFullYear();
+        const d = new Date(i.createdAt);
+        const y = d.getFullYear();
         if (!isNaN(y)) yearsSet.add(String(y));
       }
     });
@@ -34,11 +36,12 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
   // Helper to determine business type (residential vs commercial)
   const getBusinessType = (item: any) => {
     const cat = item.category;
-    if (cat === 'commercial' || item.source === 'commercial') return 'commercial';
-    if (cat === 'residential' || item.source === 'residential') return 'residential';
+    if (cat) {
+      return cat === 'commercial' ? 'commercial' : 'residential';
+    }
     const st = item.serviceType || '';
-    if (st.includes('상가') || st.includes('사무실') || st.includes('정기청소')) return 'commercial';
-    return 'residential';
+    const isResidential = st.includes('입주청소') || st.includes('이사청소') || st.includes('거주');
+    return isResidential ? 'residential' : 'commercial';
   };
 
   // Filter inquiries based on year, month, businessType, serviceCategory
@@ -104,7 +107,6 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
       else if (st.includes('정기청소')) regular++;
       else if (st.includes('일회성 대청소')) oneTime++;
       else {
-        // Fallback default
         if (getBusinessType(i) === 'commercial') regular++;
         else moveIn++;
       }
@@ -112,7 +114,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
     return { moveIn, moveOut, liveIn, regular, oneTime };
   }, [filteredInquiries]);
 
-  // Monthly breakdown for selected year & business filter
+  // Monthly breakdown for Grouped Bar Chart (honoring selectedYear and businessType)
   const monthlyData = useMemo(() => {
     const months = Array.from({ length: 12 }, (_, i) => ({
       monthNum: i + 1,
@@ -127,16 +129,23 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
       commercialTotal: 0,
     }));
 
-    filteredInquiries.forEach(i => {
+    inquiries.forEach(i => {
       if (!i.createdAt) return;
       const d = new Date(i.createdAt);
       if (isNaN(d.getTime())) return;
+
+      const itemYear = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(d);
+      if (itemYear !== selectedYear) return;
+
+      const bType = getBusinessType(i);
+      if (businessType === 'residential' && bType !== 'residential') return;
+      if (businessType === 'commercial' && bType !== 'commercial') return;
+
       const mStr = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(d);
       const mIdx = Number(mStr) - 1;
       if (mIdx >= 0 && mIdx < 12) {
         const row = months[mIdx];
         row.total++;
-        const bType = getBusinessType(i);
         if (bType === 'residential') row.residentialTotal++;
         else row.commercialTotal++;
 
@@ -153,38 +162,110 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
       }
     });
     return months;
-  }, [filteredInquiries]);
+  }, [inquiries, selectedYear, businessType]);
 
-  const maxMonthlyTotal = Math.max(...monthlyData.map(m => m.total), 1);
+  const maxMonthlyCount = Math.max(...monthlyData.map(m => Math.max(m.residentialTotal, m.commercialTotal)), 1);
 
-  // Available Sido list from filtered inquiries
+  // Daily breakdown for selected year & month
+  const dailyData = useMemo(() => {
+    const yearNum = Number(selectedYear);
+    const monthNum = selectedMonth === '전체' ? 1 : Number(selectedMonth.replace('월', '').trim());
+    const daysCount = selectedMonth === '전체' ? 31 : new Date(yearNum, monthNum, 0).getDate();
+
+    const days = Array.from({ length: daysCount }, (_, i) => {
+      const dayNum = i + 1;
+      const dateStr = `${yearNum}-${String(monthNum).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+      return {
+        dayNum,
+        dateStr,
+        residential: 0,
+        commercial: 0,
+        total: 0,
+      };
+    });
+
+    filteredInquiries.forEach(i => {
+      if (!i.createdAt) return;
+      const d = new Date(i.createdAt);
+      if (isNaN(d.getTime())) return;
+
+      const itemYear = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(d);
+      const itemMonth = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(d);
+      const itemDay = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', day: 'numeric' }).format(d);
+
+      if (itemYear !== selectedYear) return;
+      if (selectedMonth !== '전체' && itemMonth !== String(monthNum)) return;
+
+      const dayIdx = Number(itemDay) - 1;
+      if (dayIdx >= 0 && dayIdx < days.length) {
+        const row = days[dayIdx];
+        row.total++;
+        const bType = getBusinessType(i);
+        if (bType === 'residential') row.residential++;
+        else row.commercial++;
+      }
+    });
+
+    return days;
+  }, [filteredInquiries, selectedYear, selectedMonth]);
+
+  const maxDailyTotal = Math.max(...dailyData.map(d => d.total), 1);
+  const displayedDays = showAllDays ? dailyData : dailyData.slice(0, 15);
+
+  // Address normalization helper
+  const normalizeSido = (sidoRaw: string) => {
+    if (!sidoRaw) return '지역 미분류';
+    if (sidoRaw.includes('서울')) return '서울특별시';
+    if (sidoRaw.includes('경기')) return '경기도';
+    if (sidoRaw.includes('인천')) return '인천광역시';
+    if (sidoRaw.includes('부산')) return '부산광역시';
+    if (sidoRaw.includes('대구')) return '대구광역시';
+    if (sidoRaw.includes('대전')) return '대전광역시';
+    if (sidoRaw.includes('광주')) return '광주광역시';
+    if (sidoRaw.includes('울산')) return '울산광역시';
+    if (sidoRaw.includes('세종')) return '세종특별자치시';
+    if (sidoRaw.includes('강원')) return '강원특별자치도';
+    if (sidoRaw.includes('충북') || sidoRaw.includes('충청북도')) return '충청북도';
+    if (sidoRaw.includes('충남') || sidoRaw.includes('충청남도')) return '충청남도';
+    if (sidoRaw.includes('전북') || sidoRaw.includes('전라북도')) return '전라북도';
+    if (sidoRaw.includes('전남') || sidoRaw.includes('전라남도')) return '전라남도';
+    if (sidoRaw.includes('경북') || sidoRaw.includes('경상북도')) return '경상북도';
+    if (sidoRaw.includes('경남') || sidoRaw.includes('경상남도')) return '경상남도';
+    if (sidoRaw.includes('제주')) return '제주특별자치도';
+    return sidoRaw;
+  };
+
+  // Available Sido list
   const availableSidoList = useMemo(() => {
     const sidos = new Set<string>();
     inquiries.forEach(i => {
       const addr = i.address || '';
       const firstToken = addr.split(' ')[0];
-      if (firstToken && (firstToken.includes('시') || firstToken.includes('도') || firstToken.includes('특별') || firstToken.includes('광역'))) {
-        sidos.add(firstToken);
+      if (firstToken) {
+        sidos.add(normalizeSido(firstToken));
       }
     });
     return ['전국', ...Array.from(sidos)];
   }, [inquiries]);
 
-  // Region breakdown (Sigungu or Sido ranking)
+  // Region breakdown (Sido vs Sigungu based on selectedSido)
   const regionStats = useMemo(() => {
     const map = new Map<string, number>();
+
     filteredInquiries.forEach(i => {
-      const addr = i.address || '지역 미입력';
-      let key = addr;
-      if (selectedSido !== '전국') {
-        if (!addr.startsWith(selectedSido)) return;
-        const tokens = addr.split(' ');
-        key = tokens.slice(1, 3).join(' ') || tokens[1] || selectedSido;
+      const addr = i.address || '';
+      const tokens = addr.trim().split(/\s+/);
+      const rawSido = tokens[0] || '';
+      const sido = normalizeSido(rawSido);
+
+      if (selectedSido === '전국') {
+        const key = sido || '지역 미분류';
+        map.set(key, (map.get(key) || 0) + 1);
       } else {
-        const tokens = addr.split(' ');
-        key = tokens.slice(0, 2).join(' ') || tokens[0] || '기타';
+        if (sido !== selectedSido) return;
+        const sigungu = tokens[1] || '기타';
+        map.set(sigungu, (map.get(sigungu) || 0) + 1);
       }
-      map.set(key, (map.get(key) || 0) + 1);
     });
 
     const list = Array.from(map.entries()).map(([name, count]) => ({
@@ -210,7 +291,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-900">통계 분석 대시보드</h1>
-            <p className="text-sm text-slate-500 mt-0.5">고객 문의 데이터를 사업별, 서비스별, 월별, 지역별로 심층 분석합니다.</p>
+            <p className="text-sm text-slate-500 mt-0.5">고객 문의 데이터를 사업별, 서비스별, 일별/월별, 지역별로 심층 분석합니다.</p>
           </div>
         </div>
       </div>
@@ -335,7 +416,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
         </div>
       </div>
 
-      {/* Service Breakdown & Monthly Chart Grid */}
+      {/* Service Breakdown & Grouped Monthly Bar Chart Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Service Breakdown */}
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
@@ -364,41 +445,107 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
           </div>
         </div>
 
-        {/* Monthly Chart */}
+        {/* Grouped Monthly Bar Chart */}
         <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-slate-900">{selectedYear}년 월별 문의 건수 추이</h3>
-            <div className="flex items-center gap-3 text-[11px] font-medium text-slate-500">
-              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block"/> 주거</span>
-              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-purple-600 inline-block"/> 상가</span>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <h3 className="text-base font-bold text-slate-900">{selectedYear}년 월별 주거용 / 상가용 그룹형 추이</h3>
+            <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600">
+              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-blue-600 inline-block"/> 주거용</span>
+              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-purple-600 inline-block"/> 상가용</span>
             </div>
           </div>
 
-          <div className="h-64 flex items-end gap-2 pt-6 pb-2 px-2 bg-slate-50 rounded-xl border border-slate-100 justify-between">
+          <div className="h-64 flex items-end gap-2 pt-6 pb-2 px-2 bg-slate-50 rounded-xl border border-slate-100 justify-between overflow-x-auto">
             {monthlyData.map((m) => {
-              const resHeight = Math.round((m.residentialTotal / maxMonthlyTotal) * 100);
-              const comHeight = Math.round((m.commercialTotal / maxMonthlyTotal) * 100);
+              const resHeight = Math.round((m.residentialTotal / maxMonthlyCount) * 100);
+              const comHeight = Math.round((m.commercialTotal / maxMonthlyCount) * 100);
               return (
-                <div key={m.monthNum} className="flex-1 flex flex-col items-center gap-1 h-full justify-end group relative">
-                  <span className="text-[10px] font-bold text-slate-700 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap bg-white px-1 shadow rounded border border-slate-200 absolute -top-7">
-                    {m.total}건
-                  </span>
-                  <div className="w-full max-w-[28px] flex flex-col justify-end h-full gap-0.5">
-                    {m.residentialTotal > 0 && (
-                      <div className="w-full bg-blue-600 rounded-t transition-all hover:bg-blue-700" style={{ height: `${resHeight}%` }} title={`주거: ${m.residentialTotal}건`} />
-                    )}
-                    {m.commercialTotal > 0 && (
-                      <div className="w-full bg-purple-600 rounded-t transition-all hover:bg-purple-700" style={{ height: `${comHeight}%` }} title={`상가: ${m.commercialTotal}건`} />
-                    )}
-                    {m.total === 0 && (
-                      <div className="w-full bg-slate-200 h-1 rounded" />
-                    )}
+                <div key={m.monthNum} className="flex-1 min-w-[32px] flex flex-col items-center gap-1 h-full justify-end group relative">
+                  <div className="absolute -top-8 bg-slate-900 text-white text-[10px] px-2 py-0.5 rounded shadow opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
+                    {m.monthName} | 주거: {m.residentialTotal}건, 상가: {m.commercialTotal}건
                   </div>
-                  <span className="text-[10px] font-medium text-slate-500 mt-1 whitespace-nowrap">{m.monthName}</span>
+                  <div className="w-full flex items-end justify-center gap-0.5 h-full">
+                    {/* Residential Bar */}
+                    <div className="w-3 bg-blue-600 rounded-t hover:bg-blue-700 transition-all" style={{ height: `${Math.max(resHeight, m.residentialTotal > 0 ? 6 : 2)}%` }} title={`주거용: ${m.residentialTotal}건`} />
+                    {/* Commercial Bar */}
+                    <div className="w-3 bg-purple-600 rounded-t hover:bg-purple-700 transition-all" style={{ height: `${Math.max(comHeight, m.commercialTotal > 0 ? 6 : 2)}%` }} title={`상가용: ${m.commercialTotal}건`} />
+                  </div>
+                  <span className="text-[10px] font-semibold text-slate-600 mt-1 whitespace-nowrap">{m.monthName}</span>
                 </div>
               );
             })}
           </div>
+        </div>
+      </div>
+
+      {/* Daily Inquiry Analysis Section */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-blue-600" /> 일별 문의량 분석 ({selectedYear}년 {selectedMonth})
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">고객 문의 접수일(createdAt) 기준 일별 주거용 및 상업용 문의량 추이입니다.</p>
+          </div>
+          <div className="text-xs text-slate-500 font-medium">
+            총 집계 일수: <span className="font-bold text-slate-800">{dailyData.length}일</span>
+          </div>
+        </div>
+
+        {/* Daily Bar Chart */}
+        <div className="h-60 flex items-end gap-1.5 pt-8 pb-2 px-3 bg-slate-50 rounded-xl border border-slate-100 overflow-x-auto justify-between">
+          {dailyData.map((d) => {
+            const barHeight = Math.round((d.total / maxDailyTotal) * 100);
+            return (
+              <div key={d.dateStr} className="flex-1 min-w-[24px] flex flex-col items-center gap-1 h-full justify-end group relative">
+                <div className="absolute -top-10 bg-slate-900 text-white text-[10px] px-2 py-1 rounded shadow opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
+                  {d.dateStr} | 주거: {d.residential}건, 상가: {d.commercial}건 (총 {d.total}건)
+                </div>
+                <div className="w-full max-w-[20px] bg-blue-600 rounded-t hover:bg-blue-700 transition-all flex flex-col justify-end" style={{ height: `${Math.max(barHeight, d.total > 0 ? 8 : 3)}%` }}>
+                  {d.total > 0 && <span className="text-[9px] text-white text-center transform -rotate-90 origin-center">{d.total}</span>}
+                </div>
+                <span className="text-[10px] font-medium text-slate-500 mt-1 whitespace-nowrap">{d.dayNum}일</span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Daily Detailed Table */}
+        <div className="space-y-3 pt-2">
+          <h4 className="text-sm font-bold text-slate-800">일별 상세 문의 내역 테이블</h4>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                  <th className="p-3">날짜</th>
+                  <th className="p-3 text-center">주거용 문의 (입주/이사/거주)</th>
+                  <th className="p-3 text-center">상업용 문의 (상가/사무실)</th>
+                  <th className="p-3 text-right">전체 합계</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
+                {displayedDays.map(d => (
+                  <tr key={d.dateStr} className="hover:bg-slate-50/60">
+                    <td className="p-3 font-bold text-slate-900">{d.dateStr}</td>
+                    <td className="p-3 text-center tabular-nums text-blue-600 font-semibold">{d.residential}건</td>
+                    <td className="p-3 text-center tabular-nums text-purple-600 font-semibold">{d.commercial}건</td>
+                    <td className="p-3 text-right tabular-nums font-bold text-slate-900">{d.total}건</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {dailyData.length > 15 && (
+            <div className="pt-2 text-center">
+              <button
+                onClick={() => setShowAllDays(!showAllDays)}
+                className="px-4 py-2 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+              >
+                {showAllDays ? '상위 15일만 보기' : `전체 날짜 보기 (${dailyData.length}일)`}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -435,11 +582,12 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
         </div>
       </div>
 
-      {/* Region Analysis Section */}
+      {/* Region Analysis Section with Sido / Sigungu breakdown */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-blue-600" /> 지역별 문의 건수 및 순위 분석
+            <MapPin className="w-4 h-4 text-blue-600" /> 
+            {selectedSido === '전국' ? '전국 시·도별 문의 건수 및 순위 분석' : `${selectedSido} 시·군·구별 문의 건수 및 순위 분석`}
           </h3>
           <div className="flex items-center gap-2 text-xs">
             <span className="font-bold text-slate-700">시·도 선택:</span>
