@@ -54,14 +54,14 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
         return;
       }
 
-      // Year filter (Korea timezone year)
-      const itemYear = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(d);
+      // Year filter (Korea timezone year without locale suffix like '년')
+      const itemYear = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(d);
       if (itemYear !== selectedYear) return;
 
       // Month filter
       if (selectedMonth !== '전체') {
-        const itemMonth = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(d);
-        if (itemMonth !== selectedMonth.replace('월', '')) return;
+        const itemMonth = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(d);
+        if (itemMonth !== selectedMonth.replace('월', '').trim()) return;
       }
 
       // Business Type filter
@@ -131,7 +131,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
       if (!i.createdAt) return;
       const d = new Date(i.createdAt);
       if (isNaN(d.getTime())) return;
-      const mStr = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(d);
+      const mStr = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', month: 'numeric' }).format(d);
       const mIdx = Number(mStr) - 1;
       if (mIdx >= 0 && mIdx < 12) {
         const row = months[mIdx];
