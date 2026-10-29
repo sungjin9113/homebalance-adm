@@ -24,9 +24,11 @@ export const Header: React.FC<HeaderProps> = ({ onGoToUserView, onLogout, inquir
 
       {/* Center: Branding */}
       <div className="flex items-center gap-2.5">
-        <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm shadow-blue-500/20">
-          <Sparkles className="w-4 h-4" />
-        </div>
+        <img 
+          src="/hblogo11.png" 
+          alt="홈밸런스 로고" 
+          className="w-8 h-8 rounded-lg object-contain shadow-sm" 
+        />
         <span className="text-base font-bold text-slate-900 tracking-tight">홈밸런스 대시보드</span>
       </div>
 

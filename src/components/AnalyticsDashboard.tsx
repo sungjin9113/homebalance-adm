@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { BarChart3, TrendingUp, Layers, Building2, Calendar, MapPin, Filter } from 'lucide-react';
+import { BarChart3, TrendingUp, Layers, Building2, Calendar, MapPin, Filter, FileSpreadsheet } from 'lucide-react';
 import { Inquiry } from '../data/mockInquiries';
 
 interface AnalyticsDashboardProps {
@@ -281,6 +281,48 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
   const displayedRegions = showAllRegions ? regionStats : regionStats.slice(0, 10);
   const maxRegionCount = Math.max(...regionStats.map(r => r.count), 1);
 
+  // Excel download handler for Analytics Report
+  const handleExcelDownload = () => {
+    const headers = ['구분', '항목', '건수', '비율(%) / 상세내용'];
+    const rows: string[][] = [];
+
+    rows.push(['전체 요약', '전체 문의 건수', String(totalCount), '100%']);
+    rows.push(['전체 요약', '입주/이사/거주청소 (주거용)', String(residentialCount), `${resRatio}%`]);
+    rows.push(['전체 요약', '상가/사무실청소 (상업용)', String(commercialCount), `${comRatio}%`]);
+
+    rows.push(['청소 서비스별', '입주청소', String(serviceCounts.moveIn), `${totalCount > 0 ? Math.round((serviceCounts.moveIn / totalCount) * 100) : 0}%`]);
+    rows.push(['청소 서비스별', '이사청소', String(serviceCounts.moveOut), `${totalCount > 0 ? Math.round((serviceCounts.moveOut / totalCount) * 100) : 0}%`]);
+    rows.push(['청소 서비스별', '거주청소', String(serviceCounts.liveIn), `${totalCount > 0 ? Math.round((serviceCounts.liveIn / totalCount) * 100) : 0}%`]);
+    rows.push(['청소 서비스별', '정기청소', String(serviceCounts.regular), `${totalCount > 0 ? Math.round((serviceCounts.regular / totalCount) * 100) : 0}%`]);
+    rows.push(['청소 서비스별', '일회성 대청소', String(serviceCounts.oneTime), `${totalCount > 0 ? Math.round((serviceCounts.oneTime / totalCount) * 100) : 0}%`]);
+
+    monthlyData.forEach(m => {
+      rows.push([`${selectedYear}년 월별 통계`, m.monthName, String(m.total), `주거:${m.residentialTotal}건, 상가:${m.commercialTotal}건`]);
+    });
+
+    dailyData.forEach(d => {
+      rows.push([`${selectedYear}년 ${selectedMonth} 일별 통계`, d.dateStr, String(d.total), `주거:${d.residential}건, 상가:${d.commercial}건`]);
+    });
+
+    regionStats.forEach(r => {
+      rows.push([`지역별 통계 (${selectedSido})`, r.name, String(r.count), `${r.ratio}%`]);
+    });
+
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    ].join('\r\n');
+
+    const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `홈밸런스_통계분석보고서_${selectedYear}_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -293,6 +335,16 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
             <h1 className="text-xl font-bold text-slate-900">통계 분석 대시보드</h1>
             <p className="text-sm text-slate-500 mt-0.5">고객 문의 데이터를 사업별, 서비스별, 일별/월별, 지역별로 심층 분석합니다.</p>
           </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleExcelDownload}
+            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors shadow-sm"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            <span>통계 엑셀 다운로드</span>
+          </button>
         </div>
       </div>
 
@@ -633,7 +685,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ inquirie
               })}
 
               {regionStats.length > 10 && (
-                <div className="pt-3 text-center">
+                <div className="pt-2 text-center">
                   <button
                     onClick={() => setShowAllRegions(!showAllRegions)}
                     className="px-4 py-2 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
