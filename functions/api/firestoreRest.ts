@@ -216,12 +216,14 @@ function parseInquiryDoc(doc: any) {
 
   const rawCategory = parsed.category || (parsed.source === 'commercial' ? 'commercial' : parsed.source === 'residential' ? 'residential' : null);
   const category = rawCategory || (parsed.source === 'commercial' || serviceType.includes('상가') || serviceType.includes('사무실') || serviceType.includes('정기청소') ? 'commercial' : 'residential');
+  const contactedAt = parsed.contactedAt || parsed.contacted_at || null;
 
   return {
     ...parsed,
     id,
     code: parsed.code || id.slice(0, 15),
     createdAt,
+    contactedAt,
     dateStr,
     tag: parsed.tag || '신규 문의',
     status,
@@ -324,12 +326,34 @@ export async function updateFirestoreInquiry(env: any, id: string, updateData: {
   const accessToken = await getAccessToken(env);
   const projectId = env.FIREBASE_PROJECT_ID;
 
-  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/inquiries/${id}?updateMask.fieldPaths=status&updateMask.fieldPaths=assignedManager&updateMask.fieldPaths=memo`;
-  
+  let existingContactedAt = null;
+  try {
+    const currentDoc = await fetchFirestoreInquiryById(env, id);
+    existingContactedAt = currentDoc.contactedAt;
+  } catch (e) {
+    // ignore
+  }
+
+  const isConsulting = updateData.status === '상담 중' || updateData.status === '상담중' || updateData.status === 'consulting';
+  let newContactedAt = existingContactedAt;
+
+  if (isConsulting && !existingContactedAt) {
+    newContactedAt = new Date().toISOString();
+  }
+
+  const fieldPaths = ['status', 'assignedManager', 'memo'];
   const fields: any = {};
   if (updateData.status !== undefined) fields.status = { stringValue: updateData.status };
   if (updateData.assignedManager !== undefined) fields.assignedManager = { stringValue: updateData.assignedManager };
   if (updateData.memo !== undefined) fields.memo = { stringValue: updateData.memo };
+
+  if (newContactedAt && !existingContactedAt) {
+    fields.contactedAt = { timestampValue: newContactedAt };
+    fieldPaths.push('contactedAt');
+  }
+
+  const updateMaskParams = fieldPaths.map(p => `updateMask.fieldPaths=${p}`).join('&');
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/inquiries/${id}?${updateMaskParams}`;
 
   const response = await fetch(url, {
     method: 'PATCH',
@@ -345,8 +369,6 @@ export async function updateFirestoreInquiry(env: any, id: string, updateData: {
     throw new Error(`Firestore PATCH error: ${JSON.stringify(data)}`);
   }
 
-  // Invalidate cache so subsequent fetches get fresh data
   invalidateInquiriesCache();
-
   return true;
 }

@@ -5,7 +5,8 @@ import {
   formatKoreanDateTime, 
   formatBalconyText, 
   getSelectedAdditionalServices,
-  formatAddressWithDistrict 
+  formatAddressWithDistrict,
+  formatContactedAt
 } from '../utils/dateUtils';
 import { 
   FileSpreadsheet, RefreshCw, Search, Filter, Layers, TrendingUp, 
@@ -395,6 +396,14 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                         </span>
                       ) : (
                         <span className="text-slate-500">{inq.dateStr}</span>
+                      )}
+                      {inq.contactedAt && (
+                        <>
+                          <span className="text-slate-300">·</span>
+                          <span className="bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full text-xs font-medium border border-slate-200 whitespace-nowrap">
+                            {formatContactedAt(inq.contactedAt)}
+                          </span>
+                        </>
                       )}
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor}`}>
                         {inq.status}

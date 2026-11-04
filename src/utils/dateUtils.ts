@@ -177,3 +177,31 @@ export const formatAddressWithDistrict = (address: any): string => {
 
   return updatedParts.join(' ');
 };
+
+export const formatContactedAt = (isoString: string | undefined): string => {
+  if (!isoString) return '';
+  const date = new Date(isoString);
+  if (isNaN(date.getTime())) return '';
+
+  const formatter = new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul',
+    year: '2-digit',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+  const parts = formatter.formatToParts(date);
+  const findPart = (t: string) => parts.find(p => p.type === t)?.value || '';
+
+  const yy = findPart('year');
+  const mm = findPart('month').padStart(2, '0');
+  const dd = findPart('day').padStart(2, '0');
+  const hh = findPart('hour').padStart(2, '0');
+  const min = findPart('minute').padStart(2, '0');
+
+  return `☎ ${yy}.${mm}.${dd}.${hh}:${min}`;
+};
+

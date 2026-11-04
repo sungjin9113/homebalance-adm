@@ -18,7 +18,8 @@ export interface Inquiry {
   memo: string;
   weeklyFrequency?: string;
   category: 'residential' | 'commercial';
-  createdAt?: string; // Add this field
+  createdAt?: string;
+  contactedAt?: string;
   [key: string]: any; // Allow arbitrary fields
 }
 
