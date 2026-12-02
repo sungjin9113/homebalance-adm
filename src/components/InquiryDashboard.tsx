@@ -618,8 +618,8 @@ export const InquiryDashboard: React.FC<InquiryDashboardProps> = ({ inquiries, o
                             <option value="박용국">박용국</option>
                             <option value="유수민">유수민</option>
                             <option value="최준영">최준영</option>
-                            <option value="강재석">강재석</option>
                             <option value="김화미">김화미</option>
+                            <option value="이다영">이다영</option>
                           </select>
                         </div>
 
